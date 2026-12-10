@@ -56,7 +56,7 @@ function App() {
           <Route path="/nosotros" element={<Nosotros />} />
           <Route path="/blog" element={<Blog />} />
           <Route path="/reservar" element={<BookingFlow />} />
-          <Route path="/mis-citas" element={<RequireRole role="cliente"><MyAppointments /></RequireRole>} />
+          <Route path="/mis-citas" element={<MyAppointments />} />
           <Route path="/perfil" element={<RequireRole role="cliente"><ClientProfile /></RequireRole>} />
           <Route path="/agenda" element={<RequireRole role="barbero"><BarberAgenda /></RequireRole>} />
           <Route path="/perfil-barbero" element={<RequireRole role="barbero"><BarberProfile /></RequireRole>} />

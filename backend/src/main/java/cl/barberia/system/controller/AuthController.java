@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
   private final Accounts accounts;
+  private final AccountRecovery recovery;
 
   @PostMapping("/register")
   @Operation(summary = "POST /api/auth/register")
@@ -27,5 +28,22 @@ public class AuthController {
   @Operation(summary = "POST /api/auth/login")
   public ResponseEntity<?> postLogin(@Valid @RequestBody Login body) {
     return ResponseEntity.ok(accounts.login(body));
+  }
+
+  @PostMapping("/account-recovery-requests")
+  @Operation(summary = "POST /api/auth/account-recovery-requests")
+  public ResponseEntity<?> postRecoveryRequest(
+    @Valid @RequestBody RecoverySubmission body
+  ) {
+    return ResponseEntity.accepted().body(recovery.submit(body));
+  }
+
+  @PostMapping("/account-recovery-requests/{request}/verify")
+  @Operation(summary = "POST /api/auth/account-recovery-requests/{request}/verify")
+  public ResponseEntity<?> postVerifyRecoveryCode(
+    @PathVariable long request,
+    @Valid @RequestBody RecoveryVerification body
+  ) {
+    return ResponseEntity.ok(recovery.verify(request, body));
   }
 }

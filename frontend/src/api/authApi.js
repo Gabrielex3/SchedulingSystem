@@ -1,10 +1,14 @@
-import { axiosClient } from "@/api/axiosClient"
+import { axiosClient, setAuthToken } from "@/api/axiosClient"
 
 function normalizeRole(role) {
   const normalizedRole = String(role ?? "").toUpperCase()
   const roles = {
+    CLIENT: "cliente",
+    ROLE_CLIENT: "cliente",
     CLIENTE: "cliente",
     ROLE_CLIENTE: "cliente",
+    BARBER: "barbero",
+    ROLE_BARBER: "barbero",
     BARBERO: "barbero",
     ROLE_BARBERO: "barbero",
     ADMIN: "admin",
@@ -31,37 +35,43 @@ function normalizeUser(data) {
 }
 
 export async function getCurrentUser() {
-  const { data } = await axiosClient.get("/auth/me")
+  const { data } = await axiosClient.get("/me")
   return normalizeUser(data)
 }
 
 export async function loginWithPassword(credentials) {
   const { data } = await axiosClient.post("/auth/login", credentials)
-  return normalizeUser(data)
+  if (typeof data?.token !== "string" || !data.token) {
+    throw new Error("El servidor no devolvió un token de acceso.")
+  }
+  setAuthToken(data.token)
+  return getCurrentUser()
 }
 
 export async function registerClient(account) {
-  const { data } = await axiosClient.post("/auth/register", account)
-  return normalizeUser(data)
+  await axiosClient.post("/auth/register", account)
+  return loginWithPassword({ email: account.email, password: account.password })
 }
 
 export async function logoutFromServer() {
-  await axiosClient.post("/auth/logout")
+  setAuthToken(null)
 }
 
-export async function getGoogleAuthorizationUrl(flow) {
-  const { data } = await axiosClient.get("/auth/google/authorization-url", {
-    params: { flow },
-  })
-
-  if (typeof data?.authorizationUrl !== "string" || !data.authorizationUrl) {
-    throw new Error("El servidor no devolvió la URL de autorización de Google.")
+export async function getGoogleAuthorizationUrl() {
+  const authorizationUrl = new URL(
+    import.meta.env.VITE_GOOGLE_URL || "http://localhost:8080/oauth2/authorization/google",
+    window.location.origin,
+  )
+  const apiOrigin = new URL(
+    import.meta.env.VITE_API_URL || "/api",
+    window.location.origin,
+  ).origin
+  if (
+    !["http:", "https:"].includes(authorizationUrl.protocol) ||
+    authorizationUrl.pathname !== "/oauth2/authorization/google" ||
+    authorizationUrl.origin !== apiOrigin
+  ) {
+    throw new Error("La URL de inicio de sesión con Google no es válida.")
   }
-
-  const authorizationUrl = new URL(data.authorizationUrl)
-  if (authorizationUrl.protocol !== "https:" || authorizationUrl.hostname !== "accounts.google.com") {
-    throw new Error("El servidor devolvió una URL de autorización de Google no válida.")
-  }
-
   return authorizationUrl.toString()
 }

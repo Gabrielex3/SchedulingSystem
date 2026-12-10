@@ -36,6 +36,7 @@ public class SecurityConfig {
         a
           .requestMatchers(
             "/api/public/**",
+            "/api/guest/**",
             "/api/auth/**",
             "/api/payments/webhook",
             "/oauth2/**",
@@ -49,6 +50,8 @@ public class SecurityConfig {
           .hasRole("ADMIN")
           .requestMatchers("/api/barber/**")
           .hasRole("BARBER")
+          .requestMatchers("/api/client/guest/**")
+          .permitAll()
           .requestMatchers("/api/client/**")
           .hasRole("CLIENT")
           .anyRequest()

@@ -55,6 +55,9 @@ export function BookingFlow() {
   const [booked, setBooked] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [bookingError, setBookingError] = useState("")
+  const [guestName, setGuestName] = useState("")
+  const [guestEmail, setGuestEmail] = useState("")
+  const [trackingCode, setTrackingCode] = useState("")
   const [optionsError, setOptionsError] = useState("")
   const service = services.find((item) => item.id === selectedServiceId)
   const barber = barbers.find((item) => item.id === barberId)
@@ -102,7 +105,8 @@ export function BookingFlow() {
     setBookingError("")
 
     try {
-      const result = await createAppointment({ serviceId: service.id, barberId: barber.id, date, time })
+      if (!user && (!guestName.trim() || !guestEmail.trim())) throw new Error("Ingresa tu nombre y correo para recibir el comprobante.")
+      const result = await createAppointment({ serviceId: service.id, barberId: barber.id, date, time, name: user ? undefined : guestName, email: user ? undefined : guestEmail })
       if (result?.checkoutUrl) {
         window.location.assign(result.checkoutUrl)
         return
@@ -113,6 +117,7 @@ export function BookingFlow() {
       }
 
       setBooked(true)
+      setTrackingCode(result.trackingCode ?? "")
       setConfirmationOpen(false)
     } catch (error) {
       setBookingError(getApiErrorMessage(error, "No se pudo crear la reserva."))
@@ -252,7 +257,7 @@ export function BookingFlow() {
                 ["Servicio", service?.name ?? "Selecciona un servicio"],
                 ["Barbero", barber?.name ?? "Selecciona un barbero"],
                 ["Fecha", time ? `${dayLabel(date, { weekday: "short", day: "numeric", month: "short" })}, ${time}` : "Falta elegir hora"],
-                ["Duración", `${service.duration} min`],
+                ["Duración", service ? `${service.duration} min` : "—"],
               ].map(([label, value]) => (
                 <div key={label} className="flex justify-between gap-4">
                   <dt className="text-muted-foreground">{label}</dt>
@@ -267,9 +272,16 @@ export function BookingFlow() {
             {booked ? (
               <div className="mt-6 space-y-3 text-center">
                 <p className="flex items-center justify-center gap-2 text-sm font-medium"><Check size={16} /> Hora reservada</p>
-                <p className="text-xs leading-5 text-muted-foreground">La confirmación se enviará al correo de tu cuenta y al correo asociado al barbero.</p>
+                <p className="text-xs leading-5 text-muted-foreground">Te enviaremos el comprobante al correo ingresado.</p>
+                {trackingCode && <p className="rounded-lg bg-muted p-3 text-sm">ID de seguimiento: <strong>{trackingCode}</strong></p>}
                 <Link to="/mis-citas" className="block"><Button className="h-11 w-full">Ver mis citas</Button></Link>
                 <Button variant="ghost" className="w-full" onClick={reset}>Hacer otra reserva</Button>
+              </div>
+            ) : !user ? (
+              <div className="mt-6 space-y-3">
+                <input className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" placeholder="Tu nombre" value={guestName} onChange={(event) => setGuestName(event.target.value)} />
+                <input className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" type="email" placeholder="Tu correo" value={guestEmail} onChange={(event) => setGuestEmail(event.target.value)} />
+                <Button className="h-12 w-full" disabled={!time || !guestName.trim() || !guestEmail.trim() || submitting} onClick={() => setConfirmationOpen(true)}>Reservar sin iniciar sesión</Button>
               </div>
             ) : user?.role === "cliente" ? (
               <Button className="mt-6 h-12 w-full" disabled={!time || submitting} onClick={() => setConfirmationOpen(true)}>
@@ -296,7 +308,7 @@ export function BookingFlow() {
       </div>
 
       <Dialog open={confirmationOpen} onOpenChange={setConfirmationOpen}>
-        <DialogContent>
+        {service && barber && <DialogContent>
           <DialogHeader>
             <DialogTitle>Antes de pagar: política de reembolso</DialogTitle>
             <DialogDescription>
@@ -335,7 +347,7 @@ export function BookingFlow() {
               {submitting ? "Creando reserva..." : "Aceptar y continuar"}
             </Button>
           </DialogFooter>
-        </DialogContent>
+        </DialogContent>}
       </Dialog>
     </main>
   )

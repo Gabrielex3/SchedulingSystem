@@ -21,8 +21,12 @@ public class PaymentController {
   public ResponseEntity<?> postWebhook(
     @RequestParam("data.id") Long payment,
     @RequestHeader("x-request-id") String request,
-    @RequestHeader("x-signature") String signature
+    @RequestHeader("x-signature") String signature,
+    @RequestBody(required = false) java.util.Map<String, Object> body
   ) {
+    if (body != null && !"payment".equals(body.get("type"))) {
+      return ResponseEntity.noContent().build();
+    }
     checkout.receive(payment, request, signature);
     return ResponseEntity.noContent().build();
   }

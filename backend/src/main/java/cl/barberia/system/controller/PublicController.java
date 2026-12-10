@@ -18,11 +18,24 @@ public class PublicController {
 
   private final Accounts accounts;
   private final Agenda agenda;
+  private final Content content;
 
   @GetMapping("/services")
   @Operation(summary = "GET /api/public/services")
   public ResponseEntity<?> getServices() {
     return ResponseEntity.ok(accounts.menu());
+  }
+
+  @GetMapping("/blog")
+  @Operation(summary = "GET /api/public/blog")
+  public ResponseEntity<?> getBlog() {
+    return ResponseEntity.ok(content.posts());
+  }
+
+  @GetMapping("/about")
+  @Operation(summary = "GET /api/public/about")
+  public ResponseEntity<?> getAbout() {
+    return ResponseEntity.ok(content.about());
   }
 
   @GetMapping("/barbers")

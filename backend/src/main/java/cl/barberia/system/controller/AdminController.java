@@ -18,6 +18,7 @@ public class AdminController {
 
   private final Accounts accounts;
   private final Agenda agenda;
+  private final Content content;
 
   @GetMapping("/clients")
   @Operation(summary = "GET /api/admin/clients")
@@ -28,7 +29,63 @@ public class AdminController {
   @GetMapping("/barbers")
   @Operation(summary = "GET /api/admin/barbers")
   public ResponseEntity<?> getBarbers() {
-    return ResponseEntity.ok(accounts.team(true));
+    return ResponseEntity.ok(accounts.team(false));
+  }
+
+  @GetMapping("/services")
+  @Operation(summary = "GET /api/admin/services")
+  public ResponseEntity<?> getServices() {
+    return ResponseEntity.ok(accounts.menu());
+  }
+
+  @PostMapping("/services")
+  @Operation(summary = "POST /api/admin/services")
+  public ResponseEntity<?> postService(@Valid @RequestBody ServiceRequest body) {
+    return ResponseEntity.ok(accounts.createService(body));
+  }
+
+  @PutMapping("/services/{service}")
+  @Operation(summary = "PUT /api/admin/services/{service}")
+  public ResponseEntity<?> putService(
+    @PathVariable long service,
+    @Valid @RequestBody ServiceRequest body
+  ) {
+    return ResponseEntity.ok(accounts.updateService(service, body));
+  }
+
+  @DeleteMapping("/services/{service}")
+  @Operation(summary = "DELETE /api/admin/services/{service}")
+  public ResponseEntity<?> deleteService(@PathVariable long service) {
+    accounts.deleteService(service);
+    return ResponseEntity.noContent().build();
+  }
+
+  @GetMapping("/blog")
+  @Operation(summary = "GET /api/admin/blog")
+  public ResponseEntity<?> getBlog() {
+    return ResponseEntity.ok(content.posts());
+  }
+
+  @PostMapping("/blog")
+  @Operation(summary = "POST /api/admin/blog")
+  public ResponseEntity<?> postBlog(@Valid @RequestBody BlogPostRequest body) {
+    return ResponseEntity.ok(content.create(body));
+  }
+
+  @PutMapping("/blog/{post}")
+  @Operation(summary = "PUT /api/admin/blog/{post}")
+  public ResponseEntity<?> putBlog(
+    @PathVariable long post,
+    @Valid @RequestBody BlogPostRequest body
+  ) {
+    return ResponseEntity.ok(content.update(post, body));
+  }
+
+  @DeleteMapping("/blog/{post}")
+  @Operation(summary = "DELETE /api/admin/blog/{post}")
+  public ResponseEntity<?> deleteBlog(@PathVariable long post) {
+    content.delete(post);
+    return ResponseEntity.noContent().build();
   }
 
   @PostMapping("/barbers")

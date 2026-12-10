@@ -39,6 +39,18 @@ public class BarberController {
     return ResponseEntity.ok(agenda.schedule(id, date, days));
   }
 
+  @PatchMapping("/reservations/{reservation}")
+  @Operation(summary = "PATCH /api/barber/reservations/{reservation}")
+  public ResponseEntity<?> patchReservationStatus(
+    @AuthenticationPrincipal Long id,
+    @PathVariable long reservation,
+    @Valid @RequestBody AppointmentStatus body
+  ) {
+    return ResponseEntity.ok(
+      agenda.updateBarberStatus(reservation, id, body.status())
+    );
+  }
+
   @GetMapping("/profile")
   @Operation(summary = "Consultar perfil profesional propio")
   public ResponseEntity<?> profile(@AuthenticationPrincipal Long id) {

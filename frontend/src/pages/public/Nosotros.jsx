@@ -1,19 +1,23 @@
 import { useEffect, useState } from "react"
 import { Scissors, UserRound } from "lucide-react"
 import { getApiErrorMessage } from "@/api/axiosClient"
-import { getBarbers } from "@/api/barbershopApi"
+import { getAboutDescription, getBarbers } from "@/api/barbershopApi"
 import { Card, CardContent } from "@/components/ui/card"
 
 export function Nosotros() {
   const [barbers, setBarbers] = useState([])
+  const [about, setAbout] = useState("")
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
 
   useEffect(() => {
     let active = true
-    getBarbers()
-      .then((items) => {
-        if (active) setBarbers(items)
+    Promise.all([getBarbers(), getAboutDescription()])
+      .then(([items, description]) => {
+        if (active) {
+          setBarbers(items)
+          setAbout(description)
+        }
       })
       .catch((requestError) => {
         if (active) setError(getApiErrorMessage(requestError, "No se pudieron cargar los perfiles."))
@@ -31,6 +35,7 @@ export function Nosotros() {
       <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">
         Conoce a nuestros barberos, su experiencia y los servicios que ofrecen.
       </p>
+      {about && <p className="mt-8 max-w-3xl whitespace-pre-wrap text-base leading-7 text-muted-foreground">{about}</p>}
       {error && <p role="alert" className="mt-8 text-sm text-destructive">{error}</p>}
       {loading ? (
         <p className="mt-8 text-sm text-muted-foreground">Cargando perfiles…</p>

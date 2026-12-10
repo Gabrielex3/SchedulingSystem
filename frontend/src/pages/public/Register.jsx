@@ -59,7 +59,7 @@ export function Register() {
             <div className="space-y-2"><Label htmlFor="register-name">Nombre completo</Label><Input id="register-name" name="name" autoComplete="name" required className="h-11 bg-background" /></div>
             <div className="space-y-2"><Label htmlFor="register-email">Correo electrónico</Label><Input id="register-email" name="email" type="email" autoComplete="email" required className="h-11 bg-background" /></div>
             <div className="space-y-2"><Label htmlFor="register-phone">Teléfono</Label><Input id="register-phone" name="phone" type="tel" autoComplete="tel" placeholder="+56 9 1234 5678" required className="h-11 bg-background" /></div>
-            <div className="space-y-2"><Label htmlFor="register-password">Contraseña</Label><Input id="register-password" name="password" type="password" autoComplete="new-password" minLength={8} required className="h-11 bg-background" /></div>
+            <div className="space-y-2"><Label htmlFor="register-password">Contraseña</Label><Input id="register-password" name="password" type="password" autoComplete="new-password" minLength={10} maxLength={72} required className="h-11 bg-background" /></div>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             <Button type="submit" className="h-11 w-full" disabled={submitting}>
               {submitting ? "Creando cuenta..." : "Crear cuenta"}

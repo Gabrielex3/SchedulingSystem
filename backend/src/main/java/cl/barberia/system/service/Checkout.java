@@ -7,6 +7,8 @@ import com.mercadopago.client.preference.*;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
 import java.util.*;
+import java.net.URI;
+import java.net.http.*;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class Checkout {
 
   private final PaymentRepository payments;
+  private final RecoveryMailer mailer;
 
   @Value("${app.webhook}")
   private String webhook;
@@ -31,18 +34,48 @@ public class Checkout {
   @Value("${app.mp-secret}")
   private String secret;
 
+  @Value("${app.mp-token}")
+  private String accessToken;
+
+  public void refund(Long providerId, java.math.BigDecimal amount) {
+    if (providerId == null) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "El pago todavía no tiene un ID aprobado en Mercado Pago");
+    }
+    try {
+      boolean full = amount == null;
+      var request = HttpRequest.newBuilder(URI.create("https://api.mercadopago.com/v1/payments/" + providerId + "/refunds"))
+        .timeout(java.time.Duration.ofSeconds(15))
+        .header("Authorization", "Bearer " + accessToken)
+        .header("Content-Type", "application/json")
+        .header("X-Idempotency-Key", "refund-" + providerId + "-" + (full ? "full" : amount.toPlainString()))
+        .POST(HttpRequest.BodyPublishers.ofString(full ? "{}" : "{\"amount\":" + amount.toPlainString() + "}"))
+        .build();
+      var response = HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(10)).build()
+        .send(request, HttpResponse.BodyHandlers.ofString());
+      if (response.statusCode() / 100 != 2) {
+        throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+          "Mercado Pago rechazó el reembolso (HTTP " + response.statusCode() + "): " + response.body());
+      }
+    } catch (ResponseStatusException e) {
+      throw e;
+    } catch (Exception e) {
+      throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "No se pudo solicitar el reembolso", e);
+    }
+  }
+
   String preference(Payment p) {
     var a = p.getAppointment();
     var item = PreferenceItemRequest.builder()
-      .title(a.getService().getName())
+      .title("Reserva " + a.getTrackingCode() + " · " + a.getService().getName())
       .currencyId("CLP")
       .quantity(1)
       .unitPrice(p.getAmount())
       .build();
-    String back = frontend + "/reservas";
+    String back = frontend.replaceAll("/+$", "") + "/mis-citas";
     var request = PreferenceRequest.builder()
       .externalReference(a.getId().toString())
       .notificationUrl(webhook)
+      .autoReturn("approved")
       .backUrls(
         PreferenceBackUrlsRequest.builder()
           .success(back)
@@ -117,10 +150,23 @@ public class Checkout {
       HttpStatus.CONFLICT,
       "Pago adicional requiere revisión"
     );
+    boolean newlyApproved = !"APPROVED".equals(p.getStatus());
     p.setProviderId(id);
     p.setStatus("APPROVED");
     if (
       "PENDING_PAYMENT".equals(p.getAppointment().getStatus())
     ) p.getAppointment().setStatus("CONFIRMED");
+    if (!newlyApproved) return;
+    var appointment = p.getAppointment();
+    String email = appointment.getClient() != null
+      ? appointment.getClient().getEmail()
+      : appointment.getGuestEmail();
+    String name = appointment.getClient() != null
+      ? appointment.getClient().getName()
+      : appointment.getGuestName();
+    mailer.sendReservationReceipt(email, name, appointment.getTrackingCode(),
+      "Servicio: " + appointment.getService().getName() + "\nBarbero: " + appointment.getBarber().getUser().getName()
+        + "\nFecha y hora: " + appointment.getStartAt() + "\nMonto pagado: $" + p.getAmount().toPlainString()
+        + " CLP\nID de pago Mercado Pago: " + id);
   }
 }

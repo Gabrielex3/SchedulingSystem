@@ -2,13 +2,22 @@ import axios from "axios"
 
 export const axiosClient = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "http://localhost:8080/api",
-  withCredentials: true,
-  withXSRFToken: true,
-  xsrfCookieName: "XSRF-TOKEN",
-  xsrfHeaderName: "X-XSRF-TOKEN",
   headers: {
     Accept: "application/json",
   },
+})
+
+const TOKEN_KEY = "barberia_access_token"
+
+export function setAuthToken(token) {
+  if (token) localStorage.setItem(TOKEN_KEY, token)
+  else localStorage.removeItem(TOKEN_KEY)
+}
+
+axiosClient.interceptors.request.use((config) => {
+  const token = localStorage.getItem(TOKEN_KEY)
+  if (token) config.headers.Authorization = `Bearer ${token}`
+  return config
 })
 
 export function getApiErrorMessage(error, fallback = "No se pudo completar la solicitud.") {

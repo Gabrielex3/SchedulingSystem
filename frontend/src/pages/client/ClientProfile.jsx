@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { CalendarDays, UserRound } from "lucide-react"
 import { getApiErrorMessage } from "@/api/axiosClient"
-import { getClientProfile, getMyAppointments, updateClientProfile, uploadClientPhoto } from "@/api/barbershopApi"
+import { getClientProfile, getMyAppointments, updateClientProfile } from "@/api/barbershopApi"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -14,7 +14,6 @@ export function ClientProfile() {
   const [form, setForm] = useState({ name: "", phone: "" })
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [photoSaving, setPhotoSaving] = useState(false)
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
 
@@ -53,24 +52,6 @@ export function ClientProfile() {
     }
   }
 
-  async function changePhoto(event) {
-    const file = event.target.files?.[0]
-    if (!file) return
-    setPhotoSaving(true)
-    setError("")
-    setNotice("")
-    try {
-      const photoUrl = await uploadClientPhoto(file)
-      setProfile((current) => ({ ...current, photoUrl }))
-      setNotice("Foto de perfil actualizada.")
-    } catch (requestError) {
-      setError(getApiErrorMessage(requestError, "No se pudo actualizar la foto."))
-    } finally {
-      setPhotoSaving(false)
-      event.target.value = ""
-    }
-  }
-
   if (loading) return <main className="mx-auto max-w-5xl px-5 py-12 text-sm text-muted-foreground">Cargando perfil…</main>
 
   return (
@@ -82,15 +63,7 @@ export function ClientProfile() {
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[340px_1fr]">
         <Card className="border-foreground/[0.08] bg-card">
           <CardContent className="flex flex-col items-center p-6 text-center">
-            {profile?.photoUrl ? (
-              <img src={profile.photoUrl} alt="Foto de perfil" className="size-28 rounded-full object-cover" />
-            ) : (
-              <span className="grid size-28 place-items-center rounded-full bg-muted text-muted-foreground"><UserRound size={36} /></span>
-            )}
-            <Label htmlFor="client-photo" className="mt-4 cursor-pointer text-sm font-medium text-primary hover:underline">
-              {photoSaving ? "Subiendo foto…" : "Cambiar foto"}
-            </Label>
-            <Input id="client-photo" type="file" accept="image/*" onChange={changePhoto} disabled={photoSaving} className="sr-only" />
+            <span className="grid size-28 place-items-center rounded-full bg-muted text-muted-foreground"><UserRound size={36} /></span>
             <p className="mt-4 w-full text-left text-xs text-muted-foreground">Correo (no editable)</p>
             <p className="mt-1 w-full truncate text-left text-sm">{profile?.email}</p>
           </CardContent>
@@ -100,7 +73,7 @@ export function ClientProfile() {
           <CardContent>
             <form onSubmit={saveProfile} className="space-y-4">
               <div className="space-y-2"><Label htmlFor="profile-name">Nombre</Label><Input id="profile-name" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required maxLength={120} /></div>
-              <div className="space-y-2"><Label htmlFor="profile-phone">Teléfono</Label><Input id="profile-phone" type="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} maxLength={30} /></div>
+              <div className="space-y-2"><Label htmlFor="profile-phone">Teléfono</Label><Input id="profile-phone" type="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} maxLength={25} required /></div>
               <p className="text-xs text-muted-foreground">El correo y la contraseña no se pueden editar desde el perfil.</p>
               <Button type="submit" disabled={saving}>{saving ? "Guardando…" : "Guardar cambios"}</Button>
             </form>

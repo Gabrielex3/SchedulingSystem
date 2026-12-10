@@ -25,6 +25,7 @@ public class Agenda {
   private final BarberServiceItemRepository services;
   private final UserRepository users;
   private final Checkout checkout;
+  private final RecoveryMailer mailer;
 
   private static LocalDateTime now() {
     return LocalDateTime.now(ZoneId.of("America/Santiago"));
@@ -75,6 +76,16 @@ public class Agenda {
 
   @Transactional(isolation = Isolation.READ_COMMITTED)
   public Reservation book(long client, Booking r) {
+    return create(users.findById(client).orElseThrow(), r, null, null);
+  }
+
+  public Reservation bookGuest(Booking r) {
+    if (r.email() == null || r.email().isBlank() || r.name() == null || r.name().isBlank())
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nombre y correo son obligatorios");
+    return create(null, r, r.name().trim(), r.email().trim().toLowerCase());
+  }
+
+  private Reservation create(User client, Booking r, String guestName, String guestEmail) {
     Barber b = barbers.lockById(r.barberId()).orElseThrow();
     if (
       !slots(b.getId(), r.serviceId(), r.start().toLocalDate()).contains(
@@ -86,7 +97,10 @@ public class Agenda {
     );
     var s = services.findById(r.serviceId()).orElseThrow();
     Appointment a = new Appointment();
-    a.setClient(users.findById(client).orElseThrow());
+    a.setClient(client);
+    a.setGuestName(guestName);
+    a.setGuestEmail(guestEmail);
+    a.setTrackingCode(uniqueCode());
     a.setBarber(b);
     a.setService(s);
     a.setStartAt(r.start());
@@ -102,24 +116,107 @@ public class Agenda {
     return view(a, p.getCheckoutUrl());
   }
 
+  private String uniqueCode() {
+    String code;
+    do { code = "RES-" + UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase(); }
+    while (appointments.findByTrackingCode(code).isPresent());
+    return code;
+  }
+
   private Reservation view(Appointment a, String url) {
     return new Reservation(
       a.getId(),
-      a.getClient().getName(),
+      a.getClient() != null ? a.getClient().getName() : a.getGuestName(),
       a.getBarber().getUser().getName(),
       a.getBarber().getId(),
       a.getService().getName(),
+      a.getService().getId(),
+      a.getService().getPrice(),
+      a.getService().getMinutes(),
       a.getStartAt(),
       a.getEndAt(),
       a.getStatus(),
-      url
+      url,
+      a.getTrackingCode(),
+      a.getClient() != null ? a.getClient().getEmail() : a.getGuestEmail()
+      , a.getRescheduleCount(),
+      a.getClient() == null
     );
   }
 
+  public Reservation manage(String email, String code) {
+    Appointment a = appointments.findByGuestEmailIgnoreCaseAndTrackingCode(email.trim(), code.trim().toUpperCase())
+      .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Reserva no encontrada"));
+    return view(a, "PENDING_PAYMENT".equals(a.getStatus()) ? payments.findByAppointmentId(a.getId()).map(Payment::getCheckoutUrl).orElse(null) : null);
+  }
+
+  public void cancelGuest(String email, String code) {
+    String normalizedCode = code.trim().toUpperCase();
+    Appointment a = appointments.findByGuestEmailIgnoreCaseAndTrackingCode(email.trim(), normalizedCode)
+      .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Reserva no encontrada"));
+    if (!a.getStartAt().isAfter(now())) throw new ResponseStatusException(HttpStatus.CONFLICT, "La reserva ya comenzó");
+    Payment payment = payments.findByAppointmentId(a.getId()).orElseThrow();
+    if ("APPROVED".equals(payment.getStatus())) {
+      long hours = Duration.between(now(), a.getStartAt()).toMinutes();
+      try {
+        checkout.refund(payment.getProviderId(), hours >= 180 ? null : payment.getAmount().divide(BigDecimal.valueOf(2)));
+        payment.setStatus("REFUNDED");
+      } catch (ResponseStatusException error) {
+        payment.setStatus("REFUND_PENDING");
+      }
+    }
+    a.setStatus("CANCELLED");
+    mailer.sendReservationCancellation(a.getGuestEmail(), a.getGuestName(), a.getTrackingCode(), "Estado: Cancelada\nReembolso solicitado: " + (Duration.between(now(), a.getStartAt()).toMinutes() >= 180 ? "100%" : "50%"));
+  }
+
+  @Transactional(isolation = Isolation.READ_COMMITTED)
+  public Reservation rescheduleGuest(String email, String code, LocalDateTime start) {
+    Appointment a = appointments.findByGuestEmailIgnoreCaseAndTrackingCode(email.trim(), code.trim().toUpperCase())
+      .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Reserva no encontrada"));
+    if (!"CONFIRMED".equals(a.getStatus()))
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "Primero debes pagar la reserva");
+    if (a.getRescheduleCount() >= 1)
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "Esta reserva ya usó su cambio de horario");
+    Barber barber = barbers.lockById(a.getBarber().getId()).orElseThrow();
+    if (!slots(barber.getId(), a.getService().getId(), start.toLocalDate()).contains(start))
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "El horario ya no está disponible");
+    a.setStartAt(start);
+    a.setEndAt(start.plusMinutes(a.getService().getMinutes()));
+    a.setRescheduleCount(a.getRescheduleCount() + 1);
+    String notificationEmail = a.getClient() != null ? a.getClient().getEmail() : a.getGuestEmail();
+    String name = a.getClient() != null ? a.getClient().getName() : a.getGuestName();
+    mailer.sendReservationUpdate(notificationEmail, name, a.getTrackingCode(), "Estado: Confirmada\nNueva fecha y hora: " + a.getStartAt());
+    return view(a, null);
+  }
+
+  public Reservation updateBarberStatus(long id, long userId, String status) {
+    if (!List.of("COMPLETED", "NO_SHOW").contains(status)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Estado inválido");
+    }
+    Appointment appointment = appointments.findById(id).orElseThrow(() ->
+      new ResponseStatusException(HttpStatus.NOT_FOUND, "Reserva no encontrada")
+    );
+    if (!appointment.getBarber().getUser().getId().equals(userId)) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Reserva no encontrada");
+    }
+    if (!"CONFIRMED".equals(appointment.getStatus())) {
+      throw new ResponseStatusException(
+        HttpStatus.CONFLICT,
+        "Solo se pueden cerrar reservas confirmadas"
+      );
+    }
+    appointment.setStatus(status);
+    return view(appointment, null);
+  }
+
   public List<Reservation> mine(long id) {
-    return appointments
-      .findByClientIdOrderByStartAtDesc(id)
-      .stream()
+    User user = users.findById(id).orElseThrow();
+    var mine = new ArrayList<>(appointments.findByClientIdOrderByStartAtDesc(id));
+    appointments.findByGuestEmailIgnoreCaseOrderByStartAtDesc(user.getEmail()).stream()
+      .filter(guest -> mine.stream().noneMatch(existing -> existing.getId().equals(guest.getId())))
+      .forEach(mine::add);
+    return mine.stream()
+      .sorted(Comparator.comparing(Appointment::getStartAt).reversed())
       .map(a ->
         view(
           a,
@@ -147,7 +244,18 @@ public class Agenda {
       HttpStatus.CONFLICT,
       "Fuera del plazo de cancelación"
     );
+    if ("APPROVED".equals(p.getStatus())) {
+      long minutes = Duration.between(now(), a.getStartAt()).toMinutes();
+      try {
+        checkout.refund(p.getProviderId(), minutes >= 180 ? null : p.getAmount().divide(BigDecimal.valueOf(2)));
+        p.setStatus("REFUNDED");
+      } catch (ResponseStatusException error) {
+        p.setStatus("REFUND_PENDING");
+      }
+    }
     a.setStatus("CANCELLED");
+    String email = a.getClient().getEmail();
+    mailer.sendReservationCancellation(email, a.getClient().getName(), a.getTrackingCode(), "Estado: Cancelada\nReembolso solicitado: " + (Duration.between(now(), a.getStartAt()).toMinutes() >= 180 ? "100%" : "50%"));
   }
 
   public List<Reservation> schedule(long user, LocalDate day, int days) {
