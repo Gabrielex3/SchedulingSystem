@@ -1,0 +1,27 @@
+CREATE TABLE users (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT, name VARCHAR(100) NOT NULL,
+ email VARCHAR(254) NOT NULL UNIQUE, phone VARCHAR(25), password_hash VARCHAR(100),
+ google_subject VARCHAR(255) UNIQUE, role VARCHAR(16) NOT NULL, active BOOLEAN NOT NULL DEFAULT TRUE
+);
+CREATE TABLE barbers (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT, user_id BIGINT NOT NULL UNIQUE,
+ specialty VARCHAR(120) NOT NULL, bio VARCHAR(800), photo VARCHAR(500),
+ FOREIGN KEY(user_id) REFERENCES users(id)
+);
+CREATE TABLE services (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT, name VARCHAR(100) NOT NULL,
+ minutes INT NOT NULL CHECK(minutes>0), price DECIMAL(12,0) NOT NULL CHECK(price>0)
+);
+CREATE TABLE appointments (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT, client_id BIGINT NOT NULL, barber_id BIGINT NOT NULL,
+ service_id BIGINT NOT NULL, start_at DATETIME(6) NOT NULL, end_at DATETIME(6) NOT NULL,
+ status VARCHAR(24) NOT NULL, INDEX(barber_id,start_at,end_at),
+ FOREIGN KEY(client_id) REFERENCES users(id), FOREIGN KEY(barber_id) REFERENCES barbers(id),
+ FOREIGN KEY(service_id) REFERENCES services(id)
+);
+CREATE TABLE payments (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT, appointment_id BIGINT NOT NULL UNIQUE,
+ amount DECIMAL(12,0) NOT NULL, status VARCHAR(24) NOT NULL,
+ checkout_url VARCHAR(1000), provider_id BIGINT UNIQUE,
+ FOREIGN KEY(appointment_id) REFERENCES appointments(id)
+);
