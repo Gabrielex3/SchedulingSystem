@@ -1,10 +1,11 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Link, useLocation, useSearchParams } from "react-router-dom"
 import { Check, Clock3 } from "lucide-react"
 import { createAppointment } from "@/api/appointmentApi"
 import { getApiErrorMessage } from "@/api/axiosClient"
+import { getAppointmentAvailability, getBarbers, getServices } from "@/api/barbershopApi"
 import { useAuth } from "@/context/useAuth"
-import { barbers, dateOffset, formatCLP, formatDate, services, timeSlots } from "@/data/mockData"
+import { formatCLP, formatDate } from "@/lib/formatters"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -16,7 +17,11 @@ import {
 } from "@/components/ui/dialog"
 
 const steps = ["Servicio", "Barbero y hora", "Pago"]
-const days = Array.from({ length: 7 }, (_, index) => dateOffset(index))
+const days = Array.from({ length: 7 }, (_, index) => {
+  const date = new Date()
+  date.setDate(date.getDate() + index)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+})
 const dayLabel = (date, options) => formatDate(date, options).replace(".", "")
 const pick = "has-[:checked]:bg-foreground has-[:checked]:text-background has-[:checked]:border-foreground has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50"
 
@@ -37,17 +42,53 @@ export function BookingFlow() {
   const location = useLocation()
   const bookingDraft = location.state?.bookingDraft ?? {}
   const { user } = useAuth()
-  const serviceId = searchParams.get("servicio")
-  const service = services.find((item) => item.id === serviceId) ?? services[0]
-  const [barberId, setBarberId] = useState(bookingDraft.barberId ?? barbers[0].id)
+  const [services, setServices] = useState([])
+  const [barbers, setBarbers] = useState([])
+  const [slots, setSlots] = useState([])
+  const [selectedServiceId, setSelectedServiceId] = useState(bookingDraft.serviceId ?? searchParams.get("servicio") ?? "")
+  const [barberId, setBarberId] = useState(bookingDraft.barberId ?? "")
   const [date, setDate] = useState(bookingDraft.date ?? days[1])
   const [time, setTime] = useState(bookingDraft.time ?? "")
+  const [loadingOptions, setLoadingOptions] = useState(true)
+  const [loadingSlots, setLoadingSlots] = useState(false)
   const [confirmationOpen, setConfirmationOpen] = useState(false)
   const [booked, setBooked] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [bookingError, setBookingError] = useState("")
-  const barber = barbers.find((item) => item.id === barberId) ?? barbers[0]
+  const [optionsError, setOptionsError] = useState("")
+  const service = services.find((item) => item.id === selectedServiceId)
+  const barber = barbers.find((item) => item.id === barberId)
   const completedSteps = 1 + (time ? 1 : 0) + (booked ? 1 : 0)
+
+  useEffect(() => {
+    let active = true
+    Promise.all([getServices(), getBarbers()])
+      .then(([serviceItems, barberItems]) => {
+        if (!active) return
+        setServices(serviceItems)
+        setBarbers(barberItems)
+        setSelectedServiceId((current) => serviceItems.some((item) => item.id === current) ? current : (serviceItems[0]?.id ?? ""))
+        setBarberId((current) => barberItems.some((item) => item.id === current) ? current : (barberItems[0]?.id ?? ""))
+        setLoadingSlots(Boolean(serviceItems.length && barberItems.length))
+      })
+      .catch((error) => { if (active) setOptionsError(getApiErrorMessage(error, "No se pudieron cargar los servicios y barberos.")) })
+      .finally(() => { if (active) setLoadingOptions(false) })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    if (!service || !barber) return undefined
+    let active = true
+    getAppointmentAvailability({ serviceId: service.id, barberId: barber.id, date })
+      .then((availableSlots) => {
+        if (!active) return
+        setSlots(availableSlots)
+        setTime((current) => availableSlots.includes(current) ? current : "")
+      })
+      .catch((error) => { if (active) setBookingError(getApiErrorMessage(error, "No se pudieron cargar los horarios disponibles.")) })
+      .finally(() => { if (active) setLoadingSlots(false) })
+    return () => { active = false }
+  }, [service, barber, date])
 
   function reset() {
     setBooked(false)
@@ -56,11 +97,12 @@ export function BookingFlow() {
   }
 
   async function submitAppointment() {
+    if (!service || !barber || !time) return
     setSubmitting(true)
     setBookingError("")
 
     try {
-      const result = await createAppointment({ serviceId: service.id, barberId, date, time })
+      const result = await createAppointment({ serviceId: service.id, barberId: barber.id, date, time })
       if (result?.checkoutUrl) {
         window.location.assign(result.checkoutUrl)
         return
@@ -81,7 +123,7 @@ export function BookingFlow() {
 
   const loginState = {
     from: { pathname: location.pathname, search: location.search },
-    bookingDraft: { serviceId: service.id, barberId, date, time },
+    bookingDraft: { serviceId: service?.id, barberId, date, time },
   }
 
   return (
@@ -109,10 +151,14 @@ export function BookingFlow() {
         Elige servicio, barbero y horario. Pagas al confirmar y tu hora queda asegurada.
       </p>
 
+      {optionsError && <p role="alert" className="mt-5 text-sm text-destructive">{optionsError}</p>}
+      {bookingError && <p role="alert" className="mt-5 text-sm text-destructive">{bookingError}</p>}
+      {!loadingOptions && !optionsError && (!services.length || !barbers.length) && <p className="mt-8 rounded-xl border border-dashed border-border p-6 text-sm text-muted-foreground">No hay servicios o barberos disponibles para reservar todavía.</p>}
+
       <div className="mt-14 grid items-start gap-12 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-10">
           <Section title="Servicio">
-            <div className="flex flex-wrap items-center justify-between gap-5 rounded-2xl border border-border bg-card p-5">
+            {loadingOptions ? <p className="text-sm text-muted-foreground">Cargando servicios…</p> : service ? <div className="flex flex-wrap items-center justify-between gap-5 rounded-2xl border border-border bg-card p-5">
               <div className="min-w-0 flex-1">
                 <h3 className="font-heading text-xl font-medium tracking-tight">{service.name}</h3>
                 <p className="mt-1 text-sm text-muted-foreground">{service.description}</p>
@@ -125,7 +171,11 @@ export function BookingFlow() {
               <Link to="/servicios" className="shrink-0 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
                 Cambiar
               </Link>
-            </div>
+              <label className="sr-only" htmlFor="booking-service">Servicio</label>
+              <select id="booking-service" value={service.id} onChange={(event) => { setSelectedServiceId(event.target.value); setTime(""); setSlots([]); setLoadingSlots(true) }} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm sm:w-auto">
+                {services.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </div> : <p className="text-sm text-muted-foreground">No hay servicios disponibles.</p>}
           </Section>
 
           <Section title="Barbero">
@@ -137,15 +187,16 @@ export function BookingFlow() {
                     name="barber"
                     className="sr-only"
                     checked={barberId === item.id}
-                    onChange={() => setBarberId(item.id)}
+                    onChange={() => { setBarberId(item.id); setTime(""); setSlots([]); setLoadingSlots(true) }}
                   />
-                  <span className="flex size-9 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground">{item.initials}</span>
+                  {item.profilePhotoUrl ? <img src={item.profilePhotoUrl} alt="" className="size-9 rounded-full object-cover" /> : <span className="flex size-9 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground">{item.name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2)}</span>}
                   <span className="text-sm font-medium leading-tight">
                     {item.name}
-                    <span className="block text-xs font-normal opacity-60">{item.title}</span>
+                    <span className="block text-xs font-normal opacity-60">{item.experienceYears ? `${item.experienceYears} años de experiencia` : "Barbero"}</span>
                   </span>
                 </label>
               ))}
+              {!barbers.length && !loadingOptions && <p className="text-sm text-muted-foreground">No hay barberos disponibles.</p>}
             </div>
           </Section>
 
@@ -161,6 +212,8 @@ export function BookingFlow() {
                     onChange={() => {
                       setDate(day)
                       setTime("")
+                      setSlots([])
+                      setLoadingSlots(true)
                     }}
                   />
                   <span className="text-xs capitalize opacity-70">{dayLabel(day, { weekday: "short" })}</span>
@@ -168,31 +221,26 @@ export function BookingFlow() {
                 </label>
               ))}
             </div>
-            <div role="radiogroup" aria-label="Horario" className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
-              {timeSlots.map((slot, index) => {
-                const unavailable = index === 2 || index === 8
-                return (
+            {loadingSlots ? <p className="text-sm text-muted-foreground">Consultando disponibilidad…</p> : (
+              <div role="radiogroup" aria-label="Horario disponible" className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
+                {slots.map((slot) => (
                   <label
                     key={slot}
-                    className={`rounded-xl border border-border bg-card py-2.5 text-center text-sm tabular-nums transition-colors ${
-                      unavailable
-                        ? "cursor-not-allowed text-muted-foreground line-through opacity-50"
-                        : `cursor-pointer hover:border-foreground/40 ${pick}`
-                    }`}
+                    className={`rounded-xl border border-border bg-card py-2.5 text-center text-sm tabular-nums transition-colors cursor-pointer hover:border-foreground/40 ${pick}`}
                   >
                     <input
                       type="radio"
                       name="time"
                       className="sr-only"
-                      disabled={unavailable}
                       checked={time === slot}
                       onChange={() => setTime(slot)}
                     />
                     {slot}
                   </label>
-                )
-              })}
-            </div>
+                ))}
+                {!slots.length && <p className="col-span-full text-sm text-muted-foreground">No hay horas disponibles para esta fecha.</p>}
+              </div>
+            )}
           </Section>
         </div>
 
@@ -201,8 +249,8 @@ export function BookingFlow() {
             <h2 className="font-heading text-xl font-medium tracking-tight">Tu reserva</h2>
             <dl className="mt-5 space-y-3 text-sm">
               {[
-                ["Servicio", service.name],
-                ["Barbero", barber.name],
+                ["Servicio", service?.name ?? "Selecciona un servicio"],
+                ["Barbero", barber?.name ?? "Selecciona un barbero"],
                 ["Fecha", time ? `${dayLabel(date, { weekday: "short", day: "numeric", month: "short" })}, ${time}` : "Falta elegir hora"],
                 ["Duración", `${service.duration} min`],
               ].map(([label, value]) => (
@@ -214,14 +262,12 @@ export function BookingFlow() {
             </dl>
             <div className="mt-6 flex items-end justify-between border-t border-dashed border-input pt-5">
               <span className="text-sm text-muted-foreground">Total</span>
-              <span className="font-heading text-3xl font-semibold tracking-tight tabular-nums">{formatCLP(service.price)}</span>
+              <span className="font-heading text-3xl font-semibold tracking-tight tabular-nums">{service ? formatCLP(service.price) : "—"}</span>
             </div>
             {booked ? (
               <div className="mt-6 space-y-3 text-center">
                 <p className="flex items-center justify-center gap-2 text-sm font-medium"><Check size={16} /> Hora reservada</p>
-                <p className="text-xs leading-5 text-muted-foreground">
-                  El servidor enviará la confirmación a {user?.email} y al correo asociado a {barber.name}.
-                </p>
+                <p className="text-xs leading-5 text-muted-foreground">La confirmación se enviará al correo de tu cuenta y al correo asociado al barbero.</p>
                 <Link to="/mis-citas" className="block"><Button className="h-11 w-full">Ver mis citas</Button></Link>
                 <Button variant="ghost" className="w-full" onClick={reset}>Hacer otra reserva</Button>
               </div>
@@ -242,9 +288,9 @@ export function BookingFlow() {
                 La confirmación se enviará a {user.email} y al correo asociado al barbero seleccionado.
               </p>
             )}
-            <p className="mt-4 text-xs leading-5 text-muted-foreground">
+            {service && <p className="mt-4 text-xs leading-5 text-muted-foreground">
               Pago seguro con Webpay o Mercado Pago. Reembolso del 100% si cancelas con 3 horas o más; 50% si es con menos anticipación.
-            </p>
+            </p>}
           </div>
         </aside>
       </div>

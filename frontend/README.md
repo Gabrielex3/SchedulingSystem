@@ -1,6 +1,6 @@
-# Casa Norte — Frontend
+# Sistema de agendamiento — Frontend
 
-Interfaz inicial del sistema de agendamiento, construida con React, Vite, Tailwind CSS v4 y shadcn/ui (Base UI, preset Nova). Todos los archivos de aplicación son JavaScript/JSX.
+Interfaz React + Vite + Tailwind CSS v4. No incluye servidor ni base de datos. No hay cuentas, reservas, barberos, servicios, publicaciones o métricas de ejemplo; las pantallas usan estados vacíos hasta que el backend entregue datos.
 
 ## Desarrollo
 
@@ -9,36 +9,69 @@ npm install
 npm run dev
 ```
 
-Validaciones disponibles: `npm run lint` y `npm run build`.
+Validaciones: `npm run lint` y `npm run build`.
 
-## Configuración UI
+Configura `VITE_API_URL` en `.env` con la URL del backend. `.env.example` solo muestra el valor local esperado; no configura ni inicia un servidor o base de datos. El cliente Axios usa cookies `HttpOnly`, `withCredentials` y el encabezado CSRF `X-XSRF-TOKEN`.
 
-- El alias `@` apunta a `src/` en `vite.config.js` y `jsconfig.json`.
-- shadcn/ui se configura en `components.json`; sus componentes están en `src/components/ui/`.
-- `src/lib/utils.js` exporta `cn()` usando `clsx` y `tailwind-merge`.
-- `src/index.css` importa Tailwind v4, Geist y Bricolage Grotesque, y define los temas claro y oscuro.
-- El selector de tema usa la preferencia del sistema como valor inicial; la selección se mantiene en memoria y no usa `localStorage`.
-- El indicador de progreso de reserva usa el poste de barbería animado con CSS.
+## Vistas
 
-## Pantallas
+- `/nosotros`: perfiles públicos de barberos, descripción, experiencia, servicios y portafolio.
+- `/reservar`: catálogo, selección de barbero, disponibilidad consultada al backend y creación de una reserva.
+- `/mis-citas` y `/perfil`: reservas propias, historial y edición del nombre, teléfono y foto del cliente. El correo y la contraseña no son editables en este perfil.
+- `/agenda` y `/perfil-barbero`: agenda diaria, perfil/ descripción propia, años de experiencia, servicios, fotos de trabajos, pagos, contabilidad mensual, clientes atendidos, cancelaciones y clientes con cancelaciones frecuentes.
+- `/admin`: métricas, todas las reservas, servicios y gestión de perfiles de barberos.
+- `/recuperar-cuenta`: solicitud de ayuda para recuperar correo o contraseña. La solicitud se envía al correo alternativo y el backend debe verificar identidad y responder de manera que no revele si una cuenta existe.
+- `/blog`: contenido consultado desde el backend; no quedan artículos de muestra.
 
-- `/reservar`: selección de servicio, barbero, fecha y hora; política de reembolso antes de iniciar el pago.
-- `/mis-citas`: citas próximas y pasadas, con cancelación local.
-- `/agenda`: agenda diaria de barbero y actualización local de estado.
-- `/admin`: métricas mock y CRUD local de servicios y artículos del blog.
-- `/login` y `/registro`: acceso con correo/contraseña y con Google; usan el contrato API descrito abajo.
-- `/auth/callback`: recuperación de la sesión después del retorno OAuth.
+El cliente restringe las rutas por rol para la navegación, pero eso no sustituye autorización: el backend debe volver a validar permisos en **cada** endpoint.
 
-Las pantallas de agenda y administración todavía usan datos mock desde `src/data/mockData.js`. Los artículos del blog se comparten entre el panel y las páginas públicas durante la sesión de la aplicación, pero se reinician al recargar; la persistencia requiere conectar un endpoint del backend. No se guarda ningún token ni dato de usuario en `localStorage`; la sesión se obtiene del backend mediante cookie `HttpOnly`. Las peticiones mutables envían el token CSRF en `X-XSRF-TOKEN`.
+## Contrato de API esperado
 
-## Contrato esperado del backend
+Las respuestas usan las propiedades específicas indicadas en cada endpoint. Los errores deben responder con `{ message }` o `{ detail }`. No se debe sembrar información de ejemplo al implementar el backend.
 
-Configura `VITE_API_URL` según `.env.example`. El cliente Axios usa `withCredentials` y espera:
+### Sesión y recuperación
 
-- `GET /auth/me` → `{ user: { id, name, email, role } }`, con roles `ROLE_CLIENTE`, `ROLE_BARBERO` o `ROLE_ADMIN`.
-- `POST /auth/login` → credenciales; `POST /auth/register` → `{ name, email, phone, password }`. Ambos responden con `user` y una cookie de sesión `HttpOnly`.
-- `GET /auth/google/authorization-url?flow=login|register` → `{ authorizationUrl }`. El backend verifica OAuth y redirige a `/auth/callback` estableciendo la sesión segura.
-- `POST /auth/logout` → invalida la sesión.
-- `POST /appointments` → `{ serviceId, barberId, date, time }`. El backend debe obtener el correo del cliente desde la sesión y el correo del barbero desde su registro, no confiar en correos enviados por el navegador. Si requiere pago, responde con `checkoutUrl`; tras la aprobación del pago, el webhook confirma la cita y encola los correos para ambos. Si queda confirmada de inmediato, devuelve `{ appointment: { status: "CONFIRMADA" } }` y encola las confirmaciones.
+- `GET /auth/me` → `{ user: { id, name, email, role } }`, con `ROLE_CLIENTE`, `ROLE_BARBERO` o `ROLE_ADMIN`.
+- `POST /auth/login` → `{ user }` y cookie de sesión `HttpOnly`.
+- `POST /auth/register` → `{ user }`, recibiendo `{ name, email, phone, password }`.
+- `POST /auth/logout` → invalida sesión.
+- `GET /auth/google/authorization-url?flow=login|register` → `{ authorizationUrl }`.
+- `POST /auth/account-recovery-requests` recibe `{ requestType, accountEmail?, contactEmail, fullName?, phone? }`. Debe enviar la solicitud al correo de contacto, aplicar verificación/limitación de intentos y no permitir cambios directos de credenciales desde el formulario.
 
-El envío de correos y la verificación de pagos son responsabilidad del backend; el frontend no conecta directamente con Google, SMTP ni la pasarela. El backend aún debe implementar estos endpoints y las notificaciones.
+### Catálogo, barberos y reservas
+
+- `GET /services` → `{ services: [{ id, name, description, duration, price }] }`.
+- `GET /barbers` → `{ barbers: [{ id, name, description, experienceYears, profilePhotoUrl, services, portfolioPhotos }] }`.
+- `GET /appointments/availability?serviceId=&barberId=&date=` → `{ slots: ["HH:mm"] }` con solo horas disponibles.
+- `POST /appointments` recibe `{ serviceId, barberId, date, time }`. El cliente se identifica desde la sesión; el backend verifica disponibilidad y reglas de negocio. Responde con `{ appointment }` o `{ checkoutUrl }`.
+- `GET /appointments/mine` → `{ appointments: [...] }`; debe devolver únicamente citas del cliente autenticado.
+- `POST /appointments/{id}/cancel` cancela una cita propia y devuelve `{ appointment }`.
+
+### Cliente
+
+- `GET /clients/me` → `{ client: { id, name, email, phone, photoUrl } }`.
+- `PATCH /clients/me` recibe únicamente `{ name, phone }`. No aceptar correo ni contraseña en esta operación.
+- `POST /clients/me/photo` recibe `multipart/form-data` con `photo` y devuelve `{ photoUrl }`.
+
+### Barbero
+
+- `GET /barbers/me` → `{ barber }`.
+- `PATCH /barbers/me` recibe `{ description, experienceYears, services }`; el backend debe limitar la edición al perfil asociado a la sesión.
+- `POST /barbers/me/portfolio` recibe `multipart/form-data` con `photo` y devuelve `{ photo }`.
+- `GET /barbers/me/appointments?date=YYYY-MM-DD` → `{ appointments: [...] }`, exclusivamente del barbero autenticado.
+- `PATCH /barbers/me/appointments/{id}` recibe `{ status }`; solo permite transiciones autorizadas.
+- `GET /barbers/me/history` → `{ monthlyAccounting: { grossAmount, paymentCount, canceledCount }, payments: [{ id, paidAt, clientName, amount }], servedClients, canceledAppointments, poorlyRatedClients }`. Define y documenta en el backend el umbral objetivo para clasificar cancelaciones frecuentes; no uses juicios subjetivos.
+
+### Administrador
+
+- `GET /admin/dashboard` → `{ metrics, barbers, services, appointments }` para toda la barbería.
+- `POST /admin/barbers`, `PATCH /admin/barbers/{id}` y `DELETE /admin/barbers/{id}` permiten gestionar perfiles. El borrado debe preservar reservas, pagos e historial (por ejemplo, baja lógica).
+- `POST /admin/services`, `PATCH /admin/services/{id}` y `DELETE /admin/services/{id}` gestionan el catálogo.
+- El administrador puede editar cualquier descripción de barbero; un barbero solo puede modificar la suya.
+
+### Blog existente
+
+- `GET /blog/posts` → `{ posts }`.
+- `POST /admin/blog/posts`, `PATCH /admin/blog/posts/{id}` y `DELETE /admin/blog/posts/{id}` requieren rol administrador.
+
+El backend también debe implementar autorización de objetos, validación de entradas, registro/auditoría de cambios, almacenamiento seguro de imágenes, retención de datos y cálculo de métricas/pagos. El frontend no conecta directamente con la base de datos, Google, SMTP ni la pasarela de pago.

@@ -50,7 +50,7 @@ export function Login() {
             <Scissors size={21} />
           </span>
           <CardTitle className="text-2xl">Qué bueno verte</CardTitle>
-          <CardDescription>Ingresa a tu cuenta de Casa Norte.</CardDescription>
+          <CardDescription>Ingresa a tu cuenta de la barbería.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5 pt-4">
           <form className="space-y-4" onSubmit={handleSubmit}>
@@ -61,6 +61,10 @@ export function Login() {
             <div className="space-y-2">
               <Label htmlFor="login-password">Contraseña</Label>
               <Input id="login-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required className="h-11 bg-background" />
+            </div>
+            <div className="-mt-2 flex justify-between gap-3 text-xs">
+              <Link to="/recuperar-cuenta" className="text-muted-foreground hover:text-primary hover:underline">Olvidé mi contraseña</Link>
+              <Link to="/recuperar-cuenta" state={{ requestType: "email" }} className="text-muted-foreground hover:text-primary hover:underline">Olvidé mi correo</Link>
             </div>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             <Button type="submit" className="h-11 w-full gap-2" disabled={submitting}>

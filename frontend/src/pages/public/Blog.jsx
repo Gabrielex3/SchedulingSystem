@@ -1,16 +1,20 @@
-import { formatPostDate } from "@/data/blog"
+import { formatDate } from "@/lib/formatters"
 import { useBlog } from "@/context/useBlog"
 
 export function PostList({ limit }) {
-  const { posts } = useBlog()
+  const { posts, loading, error } = useBlog()
   const visiblePosts = limit === undefined ? posts : posts.slice(0, limit)
+
+  if (loading) return <p className="py-6 text-sm text-muted-foreground">Cargando artículos…</p>
+  if (error) return <p role="alert" className="py-6 text-sm text-destructive">{error}</p>
+  if (!visiblePosts.length) return <p className="border-y border-border py-8 text-sm text-muted-foreground">No hay artículos publicados todavía.</p>
 
   return (
     <ul className="divide-y divide-border border-y border-border">
       {visiblePosts.map((post) => (
         <li key={post.id} className="grid gap-3 py-6 md:grid-cols-[180px_1fr] md:gap-8">
           <time dateTime={post.date} className="text-sm text-muted-foreground">
-            {formatPostDate(post.date)}
+            {formatDate(post.date, { day: "numeric", month: "long", year: "numeric" })}
           </time>
           <article>
             <h2 className="font-heading text-2xl font-medium tracking-tight">{post.title}</h2>

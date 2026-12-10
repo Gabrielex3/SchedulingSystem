@@ -12,7 +12,7 @@ export function Home() {
           Un corte bien hecho, a la hora que elijas.
         </h1>
         <p className="mt-6 max-w-xl text-lg leading-8 text-muted-foreground">
-          Barbería en Providencia, Santiago. Reserva en línea con tu barbero de confianza.
+          Reserva en línea con tu barbero de confianza.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
           <Link to="/reservar"><Button className="h-12 px-7">Reservar hora</Button></Link>
@@ -36,16 +36,6 @@ export function Home() {
         <PostList limit={3} />
       </section>
 
-      <section className="mt-24 grid gap-8 border-t border-border pt-6 sm:grid-cols-2" aria-label="Información de Casa Norte">
-        <div>
-          <h2 className="font-heading text-3xl font-medium tracking-tight">Dónde estamos</h2>
-          <p className="mt-3 text-sm text-muted-foreground">Providencia, Santiago</p>
-        </div>
-        <div>
-          <h2 className="font-heading text-3xl font-medium tracking-tight">Horario</h2>
-          <p className="mt-3 text-sm text-muted-foreground">Lunes a sábado, de 9:00 a 18:30</p>
-        </div>
-      </section>
     </main>
   )
 }

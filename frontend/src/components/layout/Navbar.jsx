@@ -1,39 +1,39 @@
 import { NavLink, useLocation } from "react-router-dom"
 import { LogOut, Moon, Sun } from "lucide-react"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
 import { useTheme } from "@/context/useTheme"
-
-const roleOptions = [
-  { value: "cliente", label: "Cliente" },
-  { value: "barbero", label: "Barbero" },
-  { value: "admin", label: "Administrador" },
-]
 
 const roleLinks = {
   cliente: [
     { to: "/", label: "Inicio" },
     { to: "/servicios", label: "Servicios" },
+    { to: "/nosotros", label: "Nosotros" },
     { to: "/blog", label: "Blog" },
     { to: "/mis-citas", label: "Mis citas" },
+    { to: "/perfil", label: "Mi perfil" },
   ],
-  barbero: [{ to: "/agenda", label: "Mi agenda" }],
+  barbero: [
+    { to: "/agenda", label: "Mi agenda" },
+    { to: "/perfil-barbero", label: "Mi perfil" },
+    { to: "/nosotros", label: "Nosotros" },
+    { to: "/blog", label: "Blog" },
+  ],
   admin: [
     { to: "/admin", label: "Panel" },
-    { to: "/admin#servicios", label: "Servicios" },
-    { to: "/admin#blog", label: "Blog" },
+    { to: "/nosotros", label: "Nosotros" },
+    { to: "/blog", label: "Blog" },
   ],
 }
 
-export function Navbar({ role, user, onRoleChange, onLogout }) {
+export function Navbar({ role, user, onLogout }) {
   const { pathname, hash } = useLocation()
   const { theme, toggleTheme } = useTheme()
+  const links = user ? (roleLinks[role] ?? roleLinks.cliente) : [
+    { to: "/", label: "Inicio" },
+    { to: "/servicios", label: "Servicios" },
+    { to: "/nosotros", label: "Nosotros" },
+    { to: "/blog", label: "Blog" },
+  ]
   const isActive = (to) => {
     const [path, h] = to.split("#")
     return pathname === path && (h ? hash === `#${h}` : !hash)
@@ -43,11 +43,11 @@ export function Navbar({ role, user, onRoleChange, onLogout }) {
     <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-1 px-5 py-3 sm:px-8 sm:py-0 sm:h-16">
         <NavLink to="/" className="font-heading text-xl font-semibold tracking-tight text-foreground no-underline">
-          Casa Norte
+          Barbería
         </NavLink>
 
         <nav aria-label="Principal" className="order-last -mx-1 flex w-full items-center gap-1 overflow-x-auto sm:order-none sm:mx-0 sm:w-auto sm:flex-1">
-          {(roleLinks[role] ?? roleLinks.cliente).map(({ to, label }) => (
+          {links.map(({ to, label }) => (
             <NavLink
               key={to}
               to={to}
@@ -70,20 +70,6 @@ export function Navbar({ role, user, onRoleChange, onLogout }) {
             </>
           ) : (
             <>
-              <Select
-                value={role}
-                itemToStringLabel={(value) => roleOptions.find((o) => o.value === value)?.label ?? ""}
-                onValueChange={onRoleChange}
-              >
-                <SelectTrigger aria-label="Cambiar vista de demostración" className="h-9 w-[150px] rounded-full bg-card">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {roleOptions.map(({ value, label }) => (
-                    <SelectItem key={value} value={value}>{label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
               <NavLink to="/login" className="hidden sm:block">
                 <Button variant="outline" size="sm">Ingresar</Button>
               </NavLink>

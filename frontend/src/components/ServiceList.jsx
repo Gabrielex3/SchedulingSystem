@@ -1,9 +1,29 @@
+import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
-import { services, formatCLP } from "@/data/mockData"
+import { getApiErrorMessage } from "@/api/axiosClient"
+import { getServices } from "@/api/barbershopApi"
 import { Button } from "@/components/ui/button"
+import { formatCLP } from "@/lib/formatters"
 
 export function ServiceList({ limit }) {
+  const [services, setServices] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState("")
+
+  useEffect(() => {
+    let active = true
+    getServices()
+      .then((items) => { if (active) setServices(items) })
+      .catch((requestError) => { if (active) setError(getApiErrorMessage(requestError, "No se pudieron cargar los servicios.")) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [])
+
   const visibleServices = limit === undefined ? services : services.slice(0, limit)
+
+  if (loading) return <p className="py-6 text-sm text-muted-foreground">Cargando servicios…</p>
+  if (error) return <p role="alert" className="py-6 text-sm text-destructive">{error}</p>
+  if (!visibleServices.length) return <p className="border-y border-border py-8 text-sm text-muted-foreground">No hay servicios publicados todavía.</p>
 
   return (
     <ul className="divide-y divide-border border-y border-border">
