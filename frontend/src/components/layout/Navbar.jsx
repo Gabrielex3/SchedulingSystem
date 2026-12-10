@@ -72,6 +72,9 @@ export function Navbar({ role, user, onLogout }) {
             </>
           ) : (
             <>
+              <NavLink to="/mis-citas" className="hidden sm:block">
+                <Button variant="ghost" size="sm">Gestionar hora</Button>
+              </NavLink>
               <NavLink to="/login" className="hidden sm:block">
                 <Button variant="outline" size="sm">Ingresar</Button>
               </NavLink>

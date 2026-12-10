@@ -27,6 +27,29 @@ public class ClientController {
     return ResponseEntity.ok(agenda.book(id, body));
   }
 
+  @PostMapping("/guest/reservations")
+  public ResponseEntity<?> postGuestReservation(@Valid @RequestBody Booking body) {
+    return ResponseEntity.ok(agenda.bookGuest(body));
+  }
+
+  @GetMapping("/guest/reservations")
+  public ResponseEntity<?> manageGuestReservation(@RequestParam String email, @RequestParam String code) {
+    return ResponseEntity.ok(agenda.manage(email, code));
+  }
+
+  @DeleteMapping("/guest/reservations")
+  public ResponseEntity<?> cancelGuestReservation(@RequestParam String email, @RequestParam String code) {
+    agenda.cancelGuest(email, code);
+    return ResponseEntity.noContent().build();
+  }
+
+  @PatchMapping("/guest/reservations")
+  public ResponseEntity<?> rescheduleGuestReservation(
+    @RequestParam String email, @RequestParam String code, @RequestBody java.util.Map<String, String> body
+  ) {
+    return ResponseEntity.ok(agenda.rescheduleGuest(email, code, java.time.LocalDateTime.parse(body.get("start"))));
+  }
+
   @GetMapping("/reservations")
   @Operation(summary = "GET /api/client/reservations")
   public ResponseEntity<?> getReservations(@AuthenticationPrincipal Long id) {

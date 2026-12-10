@@ -58,12 +58,17 @@ function reservationView(reservation) {
     barberName: reservation.barber,
     barberId: String(reservation.barberId),
     serviceName: reservation.service,
+    serviceId: String(reservation.serviceId),
     price: Number(reservation.price),
     duration: reservation.duration,
     date,
     time: time.slice(0, 5),
     status,
     checkoutUrl: reservation.checkoutUrl,
+    trackingCode: reservation.trackingCode,
+    email: reservation.email,
+    rescheduleCount: reservation.rescheduleCount ?? 0,
+    guestReservation: reservation.guestReservation ?? false,
   }
 }
 

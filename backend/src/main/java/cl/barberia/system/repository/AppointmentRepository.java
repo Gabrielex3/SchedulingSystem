@@ -15,7 +15,10 @@ public interface AppointmentRepository
     String status
   );
   List<Appointment> findByClientIdOrderByStartAtDesc(Long id);
+  List<Appointment> findByGuestEmailIgnoreCaseOrderByStartAtDesc(String email);
   List<Appointment> findByBarberIdOrderByStartAt(Long id);
+  Optional<Appointment> findByTrackingCode(String code);
+  Optional<Appointment> findByGuestEmailIgnoreCaseAndTrackingCode(String email, String code);
 
   interface CountRow {
     String getLabel();

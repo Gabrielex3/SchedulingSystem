@@ -14,8 +14,20 @@ public class Appointment {
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long id;
 
-  @ManyToOne(optional = false)
+  @ManyToOne
   private User client;
+
+  @Column(length = 100)
+  private String guestName;
+
+  @Column(length = 254)
+  private String guestEmail;
+
+  @Column(length = 20, nullable = false, unique = true)
+  private String trackingCode;
+
+  @Column(nullable = false)
+  private int rescheduleCount;
 
   @ManyToOne(optional = false)
   private Barber barber;
