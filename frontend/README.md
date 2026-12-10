@@ -36,7 +36,7 @@ Las respuestas usan las propiedades específicas indicadas en cada endpoint. Los
 - `POST /auth/register` → `{ user }`, recibiendo `{ name, email, phone, password }`.
 - `POST /auth/logout` → invalida sesión.
 - `GET /auth/google/authorization-url?flow=login|register` → `{ authorizationUrl }`.
-- `POST /auth/account-recovery-requests` recibe `{ requestType, accountEmail?, contactEmail, fullName?, phone? }`. Debe enviar la solicitud al correo de contacto, aplicar verificación/limitación de intentos y no permitir cambios directos de credenciales desde el formulario.
+- `POST /auth/account-recovery-requests` recibe `{ requestType, accountEmail?, fullName?, phone? }` y devuelve un `requestId` opaco. Si los datos coinciden con una cuenta activa, el backend envía un código de seis dígitos al correo registrado. `POST /auth/account-recovery-requests/{requestId}/verify` verifica el código de un solo uso (vence en dos minutos, máximo cinco intentos); para recuperar contraseña también recibe `newPassword`.
 
 ### Catálogo, barberos y reservas
 

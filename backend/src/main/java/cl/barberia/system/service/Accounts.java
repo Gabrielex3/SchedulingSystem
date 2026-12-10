@@ -12,6 +12,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.dao.DataIntegrityViolationException;
 
 @Service
 @Transactional
@@ -148,8 +149,58 @@ public class Accounts {
       .findAll()
       .stream()
       .map(s ->
-        new ServiceView(s.getId(), s.getName(), s.getMinutes(), s.getPrice())
+        new ServiceView(
+          s.getId(),
+          s.getName(),
+          s.getDescription(),
+          s.getMinutes(),
+          s.getPrice()
+        )
       )
       .toList();
+  }
+
+  public ServiceView createService(ServiceRequest request) {
+    BarberServiceItem service = new BarberServiceItem();
+    return saveService(service, request);
+  }
+
+  public ServiceView updateService(long id, ServiceRequest request) {
+    BarberServiceItem service = services.findById(id).orElseThrow(() ->
+      new ResponseStatusException(HttpStatus.NOT_FOUND, "Servicio no encontrado")
+    );
+    return saveService(service, request);
+  }
+
+  public void deleteService(long id) {
+    if (!services.existsById(id)) throw new ResponseStatusException(
+      HttpStatus.NOT_FOUND,
+      "Servicio no encontrado"
+    );
+    try {
+      services.deleteById(id);
+      services.flush();
+    } catch (DataIntegrityViolationException conflict) {
+      throw new ResponseStatusException(
+        HttpStatus.CONFLICT,
+        "No se puede eliminar un servicio con reservas asociadas",
+        conflict
+      );
+    }
+  }
+
+  private ServiceView saveService(BarberServiceItem service, ServiceRequest request) {
+    service.setName(request.name().trim());
+    service.setDescription(request.description().trim());
+    service.setMinutes(request.minutes());
+    service.setPrice(request.price());
+    BarberServiceItem saved = services.save(service);
+    return new ServiceView(
+      saved.getId(),
+      saved.getName(),
+      saved.getDescription(),
+      saved.getMinutes(),
+      saved.getPrice()
+    );
   }
 }

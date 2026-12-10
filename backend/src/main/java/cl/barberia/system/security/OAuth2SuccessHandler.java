@@ -19,6 +19,10 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
   @Value("${app.frontend}")
   private String frontend;
 
+  private String frontendBaseUrl() {
+    return frontend.replaceAll("/+$", "");
+  }
+
   public void onAuthenticationSuccess(
     HttpServletRequest req,
     HttpServletResponse res,
@@ -32,8 +36,8 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
     }
     res.setHeader("Cache-Control", "no-store");
     res.sendRedirect(
-      frontend +
-        "/acceso#token=" +
+      frontendBaseUrl() +
+        "/auth/callback#token=" +
         accounts.google(u.getEmail(), u.getSubject(), u.getFullName())
     );
   }

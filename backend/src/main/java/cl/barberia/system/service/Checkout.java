@@ -39,7 +39,7 @@ public class Checkout {
       .quantity(1)
       .unitPrice(p.getAmount())
       .build();
-    String back = frontend + "/reservas";
+    String back = frontend + "/mis-citas";
     var request = PreferenceRequest.builder()
       .externalReference(a.getId().toString())
       .notificationUrl(webhook)

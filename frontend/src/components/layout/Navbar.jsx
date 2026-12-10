@@ -7,6 +7,7 @@ const roleLinks = {
   cliente: [
     { to: "/", label: "Inicio" },
     { to: "/servicios", label: "Servicios" },
+    { to: "/reservar", label: "Reservar" },
     { to: "/nosotros", label: "Nosotros" },
     { to: "/blog", label: "Blog" },
     { to: "/mis-citas", label: "Mis citas" },
@@ -31,6 +32,7 @@ export function Navbar({ role, user, onLogout }) {
   const links = user ? (roleLinks[role] ?? roleLinks.cliente) : [
     { to: "/", label: "Inicio" },
     { to: "/servicios", label: "Servicios" },
+    { to: "/reservar", label: "Reservar" },
     { to: "/nosotros", label: "Nosotros" },
     { to: "/blog", label: "Blog" },
   ]

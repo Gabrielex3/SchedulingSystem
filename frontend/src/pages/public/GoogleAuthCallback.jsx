@@ -1,12 +1,22 @@
 import { useEffect } from "react"
 import { Link, useNavigate } from "react-router-dom"
+import { setAuthToken } from "@/api/axiosClient"
 import { useAuth } from "@/context/useAuth"
 import { getHomeByRole } from "@/lib/roles"
 import { Button } from "@/components/ui/button"
 
 export function GoogleAuthCallback() {
-  const { user, loading, sessionError } = useAuth()
+  const { user, loading, sessionError, refreshSession } = useAuth()
   const navigate = useNavigate()
+
+  useEffect(() => {
+    const token = new URLSearchParams(window.location.hash.slice(1)).get("token")
+    if (token) {
+      setAuthToken(token)
+      window.history.replaceState(null, "", window.location.pathname)
+      refreshSession()
+    }
+  }, [refreshSession])
 
   useEffect(() => {
     if (!loading && user) {

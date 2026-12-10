@@ -30,7 +30,7 @@ public class AppConfig {
     var c = new CorsConfiguration();
     c.setAllowedOrigins(List.of(origin));
     c.setAllowedHeaders(List.of("Content-Type", "Authorization"));
-    c.setAllowedMethods(List.of("GET", "PUT", "POST", "PATCH", "OPTIONS"));
+    c.setAllowedMethods(List.of("GET", "PUT", "POST", "PATCH", "DELETE", "OPTIONS"));
     var source = new UrlBasedCorsConfigurationSource();
     source.registerCorsConfiguration("/**", c);
     return source;

@@ -109,11 +109,33 @@ public class Agenda {
       a.getBarber().getUser().getName(),
       a.getBarber().getId(),
       a.getService().getName(),
+      a.getService().getPrice(),
+      a.getService().getMinutes(),
       a.getStartAt(),
       a.getEndAt(),
       a.getStatus(),
       url
     );
+  }
+
+  public Reservation updateBarberStatus(long id, long userId, String status) {
+    if (!List.of("COMPLETED", "NO_SHOW").contains(status)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Estado inválido");
+    }
+    Appointment appointment = appointments.findById(id).orElseThrow(() ->
+      new ResponseStatusException(HttpStatus.NOT_FOUND, "Reserva no encontrada")
+    );
+    if (!appointment.getBarber().getUser().getId().equals(userId)) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Reserva no encontrada");
+    }
+    if (!"CONFIRMED".equals(appointment.getStatus())) {
+      throw new ResponseStatusException(
+        HttpStatus.CONFLICT,
+        "Solo se pueden cerrar reservas confirmadas"
+      );
+    }
+    appointment.setStatus(status);
+    return view(appointment, null);
   }
 
   public List<Reservation> mine(long id) {

@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { formatCLP, formatDate } from "@/lib/formatters"
 
-const emptyBarber = { name: "", email: "", phone: "", description: "", experienceYears: "", services: "" }
+const emptyBarber = { name: "", email: "", phone: "", password: "", specialty: "", description: "" }
 const emptyService = { name: "", description: "", duration: "", price: "" }
 
 export function AdminDashboard() {
@@ -47,9 +47,9 @@ export function AdminDashboard() {
       name: barber.name ?? "",
       email: barber.email ?? "",
       phone: barber.phone ?? "",
+      password: "",
+      specialty: barber.specialty ?? "",
       description: barber.description ?? "",
-      experienceYears: String(barber.experienceYears ?? ""),
-      services: (barber.services ?? []).map((service) => service.name).join(", "),
     } : emptyBarber)
   }
 
@@ -59,8 +59,6 @@ export function AdminDashboard() {
     setError("")
     const body = {
       ...barberForm,
-      experienceYears: Number(barberForm.experienceYears),
-      services: barberForm.services.split(",").map((name) => name.trim()).filter(Boolean),
     }
     try {
       const barber = barberEditor === "new"
@@ -164,7 +162,7 @@ export function AdminDashboard() {
             <Card key={barber.id} className="border-foreground/[0.08] bg-card">
               <CardContent className="flex items-start gap-4 p-5">
                 {barber.profilePhotoUrl ? <img src={barber.profilePhotoUrl} alt="" className="size-12 rounded-full object-cover" /> : <span className="grid size-12 shrink-0 place-items-center rounded-full bg-muted text-primary"><UsersRound size={18} /></span>}
-                <div className="min-w-0 flex-1"><h3 className="font-medium">{barber.name}</h3><p className="mt-1 text-xs text-muted-foreground">{barber.email} · {barber.experienceYears ?? "Sin indicar"} años</p><p className="mt-3 line-clamp-2 text-sm text-muted-foreground">{barber.description || "Sin descripción."}</p><p className="mt-2 text-xs text-muted-foreground">Servicios: {(barber.services ?? []).map((service) => service.name).join(", ") || "Sin servicios"}</p></div>
+                <div className="min-w-0 flex-1"><h3 className="font-medium">{barber.name}</h3><p className="mt-1 text-xs text-muted-foreground">{barber.email} · {barber.specialty}</p><p className="mt-3 line-clamp-2 text-sm text-muted-foreground">{barber.description || "Sin descripción."}</p></div>
                 <div className="flex gap-1"><Button variant="ghost" size="icon-sm" aria-label={`Editar ${barber.name}`} onClick={() => editBarber(barber)}><Pencil size={15} /></Button><Button variant="ghost" size="icon-sm" aria-label={`Eliminar ${barber.name}`} onClick={() => removeBarber(barber.id)}><Trash2 size={15} /></Button></div>
               </CardContent>
             </Card>
@@ -190,10 +188,10 @@ export function AdminDashboard() {
         <DialogContent><DialogHeader><DialogTitle>{barberEditor === "new" ? "Crear perfil de barbero" : "Editar perfil de barbero"}</DialogTitle><DialogDescription>El servidor debe validar el rol administrador y preservar el historial asociado al perfil.</DialogDescription></DialogHeader>
           <form id="barber-form" onSubmit={saveBarber} className="max-h-[65vh] space-y-4 overflow-y-auto px-1">
             <div className="space-y-2"><Label htmlFor="barber-name">Nombre</Label><Input id="barber-name" value={barberForm.name} onChange={(event) => setBarberForm({ ...barberForm, name: event.target.value })} required /></div>
-            <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-2"><Label htmlFor="barber-email">Correo de acceso</Label><Input id="barber-email" type="email" value={barberForm.email} onChange={(event) => setBarberForm({ ...barberForm, email: event.target.value })} required /></div><div className="space-y-2"><Label htmlFor="barber-phone">Teléfono</Label><Input id="barber-phone" value={barberForm.phone} onChange={(event) => setBarberForm({ ...barberForm, phone: event.target.value })} /></div></div>
-            <div className="space-y-2"><Label htmlFor="barber-years">Años de experiencia</Label><Input id="barber-years" type="number" min="0" max="80" value={barberForm.experienceYears} onChange={(event) => setBarberForm({ ...barberForm, experienceYears: event.target.value })} required /></div>
-            <div className="space-y-2"><Label htmlFor="barber-bio">Descripción de Nosotros</Label><textarea id="barber-bio" value={barberForm.description} onChange={(event) => setBarberForm({ ...barberForm, description: event.target.value })} rows={4} maxLength={1200} className="w-full rounded-xl border border-input bg-card px-3.5 py-3 text-sm" /></div>
-            <div className="space-y-2"><Label htmlFor="barber-services">Servicios (separados por coma)</Label><Input id="barber-services" value={barberForm.services} onChange={(event) => setBarberForm({ ...barberForm, services: event.target.value })} /></div>
+            <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-2"><Label htmlFor="barber-email">Correo de acceso</Label><Input id="barber-email" type="email" value={barberForm.email} onChange={(event) => setBarberForm({ ...barberForm, email: event.target.value })} required /></div><div className="space-y-2"><Label htmlFor="barber-phone">Teléfono</Label><Input id="barber-phone" value={barberForm.phone} onChange={(event) => setBarberForm({ ...barberForm, phone: event.target.value })} required /></div></div>
+            {barberEditor === "new" && <div className="space-y-2"><Label htmlFor="barber-password">Contraseña inicial</Label><Input id="barber-password" type="password" minLength={10} maxLength={72} autoComplete="new-password" value={barberForm.password} onChange={(event) => setBarberForm({ ...barberForm, password: event.target.value })} required /></div>}
+            <div className="space-y-2"><Label htmlFor="barber-specialty">Especialidad</Label><Input id="barber-specialty" value={barberForm.specialty} onChange={(event) => setBarberForm({ ...barberForm, specialty: event.target.value })} maxLength={120} required /></div>
+            <div className="space-y-2"><Label htmlFor="barber-bio">Descripción para Nosotros</Label><textarea id="barber-bio" value={barberForm.description} onChange={(event) => setBarberForm({ ...barberForm, description: event.target.value })} rows={4} maxLength={800} className="w-full rounded-xl border border-input bg-card px-3.5 py-3 text-sm" /></div>
           </form>
           <DialogFooter><Button variant="outline" disabled={saving} onClick={() => setBarberEditor(null)}>Cancelar</Button><Button type="submit" form="barber-form" disabled={saving}>{saving ? "Guardando…" : "Guardar perfil"}</Button></DialogFooter>
         </DialogContent>
@@ -204,7 +202,7 @@ export function AdminDashboard() {
           <form id="service-form" onSubmit={saveService} className="space-y-4">
             <div className="space-y-2"><Label htmlFor="service-name">Nombre</Label><Input id="service-name" value={serviceForm.name} onChange={(event) => setServiceForm({ ...serviceForm, name: event.target.value })} required /></div>
             <div className="space-y-2"><Label htmlFor="service-description">Descripción</Label><Input id="service-description" value={serviceForm.description} onChange={(event) => setServiceForm({ ...serviceForm, description: event.target.value })} required /></div>
-            <div className="grid grid-cols-2 gap-3"><div className="space-y-2"><Label htmlFor="service-duration">Duración (min)</Label><Input id="service-duration" type="number" min="1" value={serviceForm.duration} onChange={(event) => setServiceForm({ ...serviceForm, duration: event.target.value })} required /></div><div className="space-y-2"><Label htmlFor="service-price">Precio (CLP)</Label><Input id="service-price" type="number" min="0" value={serviceForm.price} onChange={(event) => setServiceForm({ ...serviceForm, price: event.target.value })} required /></div></div>
+            <div className="grid grid-cols-2 gap-3"><div className="space-y-2"><Label htmlFor="service-duration">Duración (min)</Label><Input id="service-duration" type="number" min="1" value={serviceForm.duration} onChange={(event) => setServiceForm({ ...serviceForm, duration: event.target.value })} required /></div><div className="space-y-2"><Label htmlFor="service-price">Precio (CLP)</Label><Input id="service-price" type="number" min="1" value={serviceForm.price} onChange={(event) => setServiceForm({ ...serviceForm, price: event.target.value })} required /></div></div>
           </form>
           <DialogFooter><Button variant="outline" disabled={saving} onClick={() => setServiceEditor(null)}>Cancelar</Button><Button type="submit" form="service-form" disabled={saving}>{saving ? "Guardando…" : "Guardar servicio"}</Button></DialogFooter>
         </DialogContent>

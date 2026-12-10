@@ -9,6 +9,8 @@ public record Reservation(
   String barber,
   Long barberId,
   String service,
+  java.math.BigDecimal price,
+  int duration,
   LocalDateTime start,
   LocalDateTime end,
   String status,

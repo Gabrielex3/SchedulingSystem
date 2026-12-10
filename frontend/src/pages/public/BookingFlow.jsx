@@ -252,7 +252,7 @@ export function BookingFlow() {
                 ["Servicio", service?.name ?? "Selecciona un servicio"],
                 ["Barbero", barber?.name ?? "Selecciona un barbero"],
                 ["Fecha", time ? `${dayLabel(date, { weekday: "short", day: "numeric", month: "short" })}, ${time}` : "Falta elegir hora"],
-                ["Duración", `${service.duration} min`],
+                ["Duración", service ? `${service.duration} min` : "—"],
               ].map(([label, value]) => (
                 <div key={label} className="flex justify-between gap-4">
                   <dt className="text-muted-foreground">{label}</dt>
@@ -296,7 +296,7 @@ export function BookingFlow() {
       </div>
 
       <Dialog open={confirmationOpen} onOpenChange={setConfirmationOpen}>
-        <DialogContent>
+        {service && barber && <DialogContent>
           <DialogHeader>
             <DialogTitle>Antes de pagar: política de reembolso</DialogTitle>
             <DialogDescription>
@@ -335,7 +335,7 @@ export function BookingFlow() {
               {submitting ? "Creando reserva..." : "Aceptar y continuar"}
             </Button>
           </DialogFooter>
-        </DialogContent>
+        </DialogContent>}
       </Dialog>
     </main>
   )

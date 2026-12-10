@@ -1,5 +1,5 @@
 export const homeByRole = {
-  cliente: "/reservar",
+  cliente: "/",
   barbero: "/agenda",
   admin: "/admin",
 }

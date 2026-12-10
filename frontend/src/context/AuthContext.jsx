@@ -16,11 +16,22 @@ export function AuthProvider({ children }) {
 
   const refreshSession = useCallback(async () => {
     const requestVersion = ++authRequestVersion.current
-    const currentUser = await getCurrentUser()
-    if (requestVersion !== authRequestVersion.current) return null
-    setUser(currentUser)
-    setSessionError("")
-    return currentUser
+    setLoading(true)
+    try {
+      const currentUser = await getCurrentUser()
+      if (requestVersion !== authRequestVersion.current) return null
+      setUser(currentUser)
+      setSessionError("")
+      return currentUser
+    } catch (error) {
+      if (requestVersion === authRequestVersion.current) {
+        setUser(null)
+        setSessionError(getApiErrorMessage(error, "No se pudo verificar la sesión."))
+      }
+      return null
+    } finally {
+      if (requestVersion === authRequestVersion.current) setLoading(false)
+    }
   }, [])
 
   useEffect(() => {
@@ -40,7 +51,7 @@ export function AuthProvider({ children }) {
         setSessionError(getApiErrorMessage(error, "No se pudo verificar la sesión."))
       })
       .finally(() => {
-        if (active) setLoading(false)
+        if (active && requestVersion === authRequestVersion.current) setLoading(false)
       })
 
     return () => {
