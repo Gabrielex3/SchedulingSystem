@@ -34,6 +34,8 @@ services:
         VITE_API_URL: /api
         VITE_GOOGLE_URL: /oauth2/authorization/google
         VITE_CONTACT_EMAIL: ${VITE_CONTACT_EMAIL:-}
+    environment:
+      BACKEND_URL: ${BACKEND_URL:-http://api:8080}
     ports:
       - "127.0.0.1:5173:80"
     depends_on:
