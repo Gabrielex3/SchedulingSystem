@@ -30,6 +30,7 @@ spring:
             client-id: ${GOOGLE_CLIENT_ID}
             client-secret: ${GOOGLE_CLIENT_SECRET}
             scope: openid,profile,email
+            redirect-uri: ${FRONTEND_URL:http://localhost:5173}/login/oauth2/code/{registrationId}
 app:
   jwt: ${JWT_SECRET}
   frontend: ${FRONTEND_URL:http://localhost:5173}
