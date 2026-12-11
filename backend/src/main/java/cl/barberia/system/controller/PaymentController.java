@@ -19,11 +19,14 @@ public class PaymentController {
   @PostMapping("/webhook")
   @Operation(summary = "POST /api/payments/webhook")
   public ResponseEntity<?> postWebhook(
-    @RequestParam("data.id") Long payment,
-    @RequestHeader("x-request-id") String request,
-    @RequestHeader("x-signature") String signature,
+    @RequestParam(value = "data.id", required = false) Long payment,
+    @RequestHeader(value = "x-request-id", required = false) String request,
+    @RequestHeader(value = "x-signature", required = false) String signature,
     @RequestBody(required = false) java.util.Map<String, Object> body
   ) {
+    if (payment == null || request == null || signature == null) {
+      return ResponseEntity.noContent().build();
+    }
     if (body != null && !"payment".equals(body.get("type"))) {
       return ResponseEntity.noContent().build();
     }
