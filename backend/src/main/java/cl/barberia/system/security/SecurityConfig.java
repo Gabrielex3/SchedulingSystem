@@ -24,7 +24,7 @@ public class SecurityConfig {
     HttpSecurity h,
     JwtService jwt,
     UserRepository users,
-    OAuth2SuccessHandler handler
+    OAuth2LoginHandler handler
   ) throws Exception {
     return h
       .csrf(c -> c.disable())
@@ -39,6 +39,7 @@ public class SecurityConfig {
             "/api/guest/**",
             "/api/auth/**",
             "/api/payments/webhook",
+            "/api/payments/confirm",
             "/oauth2/**",
             "/login/**",
             "/swagger-ui/**",
@@ -62,7 +63,7 @@ public class SecurityConfig {
           .authenticationEntryPoint((q, r, x) -> error(r, 401))
           .accessDeniedHandler((q, r, x) -> error(r, 403))
       )
-      .oauth2Login(o -> o.successHandler(handler))
+      .oauth2Login(o -> o.successHandler(handler).failureHandler(handler))
       .addFilterBefore(
         new JwtAuthenticationFilter(jwt, users),
         UsernamePasswordAuthenticationFilter.class

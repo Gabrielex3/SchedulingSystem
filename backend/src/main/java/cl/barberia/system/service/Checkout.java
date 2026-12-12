@@ -31,6 +31,9 @@ public class Checkout {
   @Value("${app.frontend}")
   private String frontend;
 
+  @Value("${app.mp-return-url:}")
+  private String returnUrl;
+
   @Value("${app.mp-secret}")
   private String secret;
 
@@ -71,11 +74,10 @@ public class Checkout {
       .quantity(1)
       .unitPrice(p.getAmount())
       .build();
-    String back = frontend.replaceAll("/+$", "") + "/mis-citas";
-    var request = PreferenceRequest.builder()
+    String back = returnUrl.isBlank() ? frontend.replaceAll("/+$", "") + "/mis-citas" : returnUrl;
+    var preference = PreferenceRequest.builder()
       .externalReference(a.getId().toString())
       .notificationUrl(webhook)
-      .autoReturn("approved")
       .backUrls(
         PreferenceBackUrlsRequest.builder()
           .success(back)
@@ -83,10 +85,12 @@ public class Checkout {
           .failure(back)
           .build()
       )
-      .items(List.of(item))
-      .build();
+      .items(List.of(item));
+    if ("https".equalsIgnoreCase(URI.create(back).getScheme())) {
+      preference.autoReturn("approved");
+    }
     try {
-      return new PreferenceClient().create(request).getInitPoint();
+      return new PreferenceClient().create(preference.build()).getInitPoint();
     } catch (Exception e) {
       throw new ResponseStatusException(
         HttpStatus.BAD_GATEWAY,
@@ -123,6 +127,18 @@ public class Checkout {
         "Firma inválida"
       );
     }
+    reconcilePayment(id, null);
+  }
+
+  @Transactional
+  public boolean confirmPayment(long id, long reservationId) {
+    if (id <= 0 || reservationId <= 0) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Datos de pago inválidos");
+    }
+    return reconcilePayment(id, reservationId);
+  }
+
+  private boolean reconcilePayment(long id, Long reservationId) {
     com.mercadopago.resources.payment.Payment remote;
     try {
       remote = new PaymentClient().get(id);
@@ -133,10 +149,19 @@ public class Checkout {
         e
       );
     }
-    if (!"approved".equals(remote.getStatus())) return;
-    Payment p = payments
-      .findByAppointmentId(Long.parseLong(remote.getExternalReference()))
-      .orElseThrow();
+    if (!"approved".equals(remote.getStatus())) return false;
+    long appointmentId;
+    try {
+      appointmentId = Long.parseLong(remote.getExternalReference());
+    } catch (NumberFormatException e) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "El pago no corresponde a una reserva");
+    }
+    if (reservationId != null && appointmentId != reservationId) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "El pago no corresponde a esta reserva");
+    }
+    Payment p = payments.findByAppointmentId(appointmentId).orElseThrow(() ->
+      new ResponseStatusException(HttpStatus.NOT_FOUND, "Reserva del pago no encontrada")
+    );
     if (
       !"CLP".equals(remote.getCurrencyId()) ||
       p.getAmount().compareTo(remote.getTransactionAmount()) != 0
@@ -145,18 +170,20 @@ public class Checkout {
       "Monto o moneda incorrectos"
     );
     if (
-      p.getProviderId() != null && !id.equals(p.getProviderId())
+      p.getProviderId() != null && id != p.getProviderId().longValue()
     ) throw new ResponseStatusException(
       HttpStatus.CONFLICT,
       "Pago adicional requiere revisión"
     );
-    boolean newlyApproved = !"APPROVED".equals(p.getStatus());
+    if (!"PENDING".equals(p.getStatus())) {
+      return "APPROVED".equals(p.getStatus()) && "CONFIRMED".equals(p.getAppointment().getStatus());
+    }
     p.setProviderId(id);
     p.setStatus("APPROVED");
     if (
       "PENDING_PAYMENT".equals(p.getAppointment().getStatus())
     ) p.getAppointment().setStatus("CONFIRMED");
-    if (!newlyApproved) return;
+    if (!"CONFIRMED".equals(p.getAppointment().getStatus())) return false;
     var appointment = p.getAppointment();
     String email = appointment.getClient() != null
       ? appointment.getClient().getEmail()
@@ -168,5 +195,6 @@ public class Checkout {
       "Servicio: " + appointment.getService().getName() + "\nBarbero: " + appointment.getBarber().getUser().getName()
         + "\nFecha y hora: " + appointment.getStartAt() + "\nMonto pagado: $" + p.getAmount().toPlainString()
         + " CLP\nID de pago Mercado Pago: " + id);
+    return true;
   }
 }

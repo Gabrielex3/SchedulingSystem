@@ -58,17 +58,14 @@ export async function logoutFromServer() {
 }
 
 export async function getGoogleAuthorizationUrl() {
-  const authorizationUrl = new URL(
-    import.meta.env.VITE_GOOGLE_URL || "http://localhost:8080/oauth2/authorization/google",
-    window.location.origin,
-  )
-  const apiOrigin = new URL(
-    import.meta.env.VITE_API_URL || "/api",
-    window.location.origin,
-  ).origin
+  const apiOrigin = new URL(axiosClient.defaults.baseURL, window.location.origin).origin
+  const authorizationPath = "/oauth2/authorization/google"
+  const authorizationUrl = import.meta.env.VITE_GOOGLE_URL
+    ? new URL(import.meta.env.VITE_GOOGLE_URL, window.location.origin)
+    : new URL(authorizationPath, apiOrigin)
   if (
     !["http:", "https:"].includes(authorizationUrl.protocol) ||
-    authorizationUrl.pathname !== "/oauth2/authorization/google" ||
+    authorizationUrl.pathname !== authorizationPath ||
     authorizationUrl.origin !== apiOrigin
   ) {
     throw new Error("La URL de inicio de sesión con Google no es válida.")

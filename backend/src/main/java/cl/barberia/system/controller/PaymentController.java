@@ -16,6 +16,14 @@ public class PaymentController {
 
   private final Checkout checkout;
 
+  @PostMapping("/confirm")
+  public java.util.Map<String, Boolean> confirmPayment(
+    @RequestParam long paymentId,
+    @RequestParam long reservationId
+  ) {
+    return java.util.Map.of("confirmed", checkout.confirmPayment(paymentId, reservationId));
+  }
+
   @PostMapping("/webhook")
   @Operation(summary = "POST /api/payments/webhook")
   public ResponseEntity<?> postWebhook(

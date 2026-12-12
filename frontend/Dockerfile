@@ -4,7 +4,7 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
 ARG VITE_API_URL=/api
-ARG VITE_GOOGLE_URL=/oauth2/authorization/google
+ARG VITE_GOOGLE_URL=
 ARG VITE_CONTACT_EMAIL=
 ENV VITE_API_URL=${VITE_API_URL}
 ENV VITE_GOOGLE_URL=${VITE_GOOGLE_URL}
