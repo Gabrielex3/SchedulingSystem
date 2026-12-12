@@ -1,5 +1,13 @@
 import { axiosClient } from "@/api/axiosClient"
 
+export async function confirmCheckoutPayment(paymentId, reservationId) {
+  const { data } = await axiosClient.post("/payments/confirm", null, {
+    params: { paymentId, reservationId },
+  })
+  return data.confirmed
+}
+
+
 export async function createAppointment({ serviceId, barberId, date, time, email, name }) {
   const { data } = await axiosClient.post(email ? "/client/guest/reservations" : "/client/reservations", {
     serviceId: Number(serviceId),

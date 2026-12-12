@@ -1,0 +1,15 @@
+services:
+  db:
+    healthcheck:
+      start_period: 5m
+  api:
+    environment:
+      JDBC_URL: jdbc:mysql://db:3306/barberia
+      FRONTEND_URL: http://localhost:5173
+      GOOGLE_REDIRECT_URI: http://localhost:5173/login/oauth2/code/google
+    depends_on:
+      db:
+        condition: service_healthy
+  web:
+    environment:
+      BACKEND_URL: http://api:8080

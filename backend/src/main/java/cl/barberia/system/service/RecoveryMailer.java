@@ -1,47 +1,105 @@
 package cl.barberia.system.service;
 
-import lombok.RequiredArgsConstructor;
+import jakarta.mail.MessagingException;
+import jakarta.mail.Session;
+import jakarta.mail.internet.MimeMessage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.net.http.HttpClient;
+import java.time.Duration;
+import java.util.Base64;
+import java.util.Map;
+import java.util.Properties;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-import org.springframework.mail.MailException;
-import jakarta.mail.internet.MimeMessage;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.mail.javamail.MimeMessageHelper;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
-@RequiredArgsConstructor
 public class RecoveryMailer {
 
-  private final JavaMailSender mailSender;
-
-  @Value("${spring.mail.host:}")
-  private String host;
+  private final RestClient http = httpClient();
 
   @Value("${app.mail.from:}")
   private String sender;
 
-  public void send(String recipient, String subject, String text) {
-    if (host.isBlank() || sender.isBlank()) {
+  @Value("${app.mail.gmail-client-id:}")
+  private String gmailClientId;
+
+  @Value("${app.mail.gmail-client-secret:}")
+  private String gmailClientSecret;
+
+  @Value("${app.mail.gmail-refresh-token:}")
+  private String gmailRefreshToken;
+
+  private static RestClient httpClient() {
+    var timeout = Duration.ofSeconds(5);
+    var http = HttpClient.newBuilder().connectTimeout(timeout).build();
+    var factory = new JdkClientHttpRequestFactory(http);
+    factory.setReadTimeout(timeout);
+    return RestClient.builder()
+      .requestFactory(factory)
+      .build();
+  }
+
+  private boolean isConfigured() {
+    return !sender.isBlank() && !gmailClientId.isBlank()
+      && !gmailClientSecret.isBlank() && !gmailRefreshToken.isBlank();
+  }
+
+  private void sendGmail(MimeMessage message) throws IOException, MessagingException {
+    var form = new LinkedMultiValueMap<String, String>();
+    form.add("client_id", gmailClientId);
+    form.add("client_secret", gmailClientSecret);
+    form.add("refresh_token", gmailRefreshToken);
+    form.add("grant_type", "refresh_token");
+    var response = http.post()
+      .uri("https://oauth2.googleapis.com/token")
+      .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+      .body(form)
+      .retrieve()
+      .body(Map.class);
+    if (response == null || !(response.get("access_token") instanceof String token) || token.isBlank()) {
+      throw new RestClientException("Google no devolvió un token de acceso para el correo.");
+    }
+
+    var encoded = new ByteArrayOutputStream();
+    message.writeTo(encoded);
+    http.post()
+      .uri("https://gmail.googleapis.com/gmail/v1/users/me/messages/send")
+      .headers(headers -> headers.setBearerAuth(token))
+      .contentType(MediaType.APPLICATION_JSON)
+      .body(Map.of("raw", Base64.getUrlEncoder().withoutPadding().encodeToString(encoded.toByteArray())))
+      .retrieve()
+      .toBodilessEntity();
+  }
+
+  private void send(String recipient, String subject, String body, boolean html) {
+    if (!isConfigured()) {
       throw new ResponseStatusException(
         HttpStatus.SERVICE_UNAVAILABLE,
-        "El servicio de correo no está configurado. Configura MAIL_HOST y MAIL_FROM en backend/.env."
+        "El servicio de correo no está configurado."
       );
     }
 
     try {
-      MimeMessage message = mailSender.createMimeMessage();
-      MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+      var message = new MimeMessage(Session.getInstance(new Properties()));
+      var helper = new MimeMessageHelper(message, false, "UTF-8");
       helper.setFrom(sender);
       helper.setTo(recipient);
       helper.setSubject(subject);
-      helper.setText(text, true);
-      mailSender.send(message);
-    } catch (MailException | jakarta.mail.MessagingException error) {
+      helper.setText(body, html);
+      sendGmail(message);
+    } catch (MessagingException | IOException | RestClientException error) {
       throw new ResponseStatusException(
         HttpStatus.SERVICE_UNAVAILABLE,
-        "No se pudo enviar el correo. Verifica la configuración SMTP.",
+        "No se pudo enviar el correo.",
         error
       );
     }
@@ -54,28 +112,29 @@ public class RecoveryMailer {
       """
       Tu código de verificación es: %s
       Vence en dos minutos y solo se puede usar una vez. Si no solicitaste este código, ignora este correo.
-      """.formatted(code)
+      """.formatted(code),
+      false
     );
   }
 
   public void sendReservationReceipt(String recipient, String name, String code, String details) {
-    if (!isDeliverable(recipient) || host.isBlank() || sender.isBlank()) return;
+    if (!isDeliverable(recipient) || !isConfigured()) return;
     try {
-      send(recipient, "Comprobante de reserva " + code, reservationHtml(name, code, details, "¡Tu reserva está confirmada!", "Tu pago fue confirmado y tu sillón ya está reservado."));
+      send(recipient, "Comprobante de reserva " + code, reservationHtml(name, code, details, "¡Tu reserva está confirmada!", "Tu pago fue confirmado y tu sillón ya está reservado."), true);
     } catch (ResponseStatusException ignored) {
-      // El comprobante no debe deshacer una reserva válida si SMTP está temporalmente caído.
+      // El comprobante no debe deshacer una reserva válida si el servicio de correo está temporalmente caído.
     }
   }
 
   public void sendReservationUpdate(String recipient, String name, String code, String details) {
-    if (!isDeliverable(recipient) || host.isBlank() || sender.isBlank()) return;
-    try { send(recipient, "Actualización de reserva " + code, reservationHtml(name, code, details, "Actualización de tu reserva", "Estos son los nuevos datos de tu reserva.")); }
+    if (!isDeliverable(recipient) || !isConfigured()) return;
+    try { send(recipient, "Actualización de reserva " + code, reservationHtml(name, code, details, "Actualización de tu reserva", "Estos son los nuevos datos de tu reserva."), true); }
     catch (ResponseStatusException ignored) { }
   }
 
   public void sendReservationCancellation(String recipient, String name, String code, String details) {
-    if (!isDeliverable(recipient) || host.isBlank() || sender.isBlank()) return;
-    try { send(recipient, "Cancelación de reserva " + code, reservationHtml(name, code, details, "Reserva cancelada", "Tu reserva fue cancelada correctamente.")); }
+    if (!isDeliverable(recipient) || !isConfigured()) return;
+    try { send(recipient, "Cancelación de reserva " + code, reservationHtml(name, code, details, "Reserva cancelada", "Tu reserva fue cancelada correctamente."), true); }
     catch (ResponseStatusException ignored) { }
   }
 

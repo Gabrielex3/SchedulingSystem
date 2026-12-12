@@ -6,18 +6,6 @@ spring:
     url: ${JDBC_URL:jdbc:mysql://localhost:3306/barberia}
     username: ${DB_USER:barberia}
     password: ${DB_PASSWORD}
-  mail:
-    host: ${MAIL_HOST:}
-    port: ${MAIL_PORT:587}
-    username: ${MAIL_USERNAME:}
-    password: ${MAIL_PASSWORD:}
-    properties:
-      mail.smtp.auth: ${MAIL_AUTH:true}
-      mail.smtp.starttls.enable: ${MAIL_STARTTLS:true}
-      mail.smtp.ssl.enable: ${MAIL_SSL:false}
-      mail.smtp.connectiontimeout: 5000
-      mail.smtp.timeout: 5000
-      mail.smtp.writetimeout: 5000
   jpa:
     open-in-view: false
     hibernate:
@@ -30,14 +18,19 @@ spring:
             client-id: ${GOOGLE_CLIENT_ID}
             client-secret: ${GOOGLE_CLIENT_SECRET}
             scope: openid,profile,email
+            redirect-uri: ${GOOGLE_REDIRECT_URI:${FRONTEND_URL:http://localhost:5173}/login/oauth2/code/google}
 app:
   jwt: ${JWT_SECRET}
   frontend: ${FRONTEND_URL:http://localhost:5173}
   mail:
     from: ${MAIL_FROM:}
+    gmail-client-id: ${GMAIL_CLIENT_ID:}
+    gmail-client-secret: ${GMAIL_CLIENT_SECRET:}
+    gmail-refresh-token: ${GMAIL_REFRESH_TOKEN:}
   initial-admin:
     password: ${INITIAL_ADMIN_PASSWORD:}
   initial-sample-password: ${INITIAL_SAMPLE_PASSWORD:}
   webhook: ${WEBHOOK_URL}
+  mp-return-url: ${MP_RETURN_URL:}
   mp-token: ${MP_ACCESS_TOKEN}
   mp-secret: ${MP_WEBHOOK_SECRET}

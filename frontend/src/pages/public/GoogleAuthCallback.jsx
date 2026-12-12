@@ -1,5 +1,5 @@
 import { useEffect } from "react"
-import { Link, useNavigate } from "react-router-dom"
+import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { setAuthToken } from "@/api/axiosClient"
 import { useAuth } from "@/context/useAuth"
 import { getHomeByRole } from "@/lib/roles"
@@ -8,6 +8,14 @@ import { Button } from "@/components/ui/button"
 export function GoogleAuthCallback() {
   const { user, loading, sessionError, refreshSession } = useAuth()
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const googleError = params.get("error")
+  let errorMessage
+  if (googleError === "google") {
+    errorMessage = "No se pudo completar el acceso con Google. Vuelve a intentarlo."
+  } else if (googleError === "google_account") {
+    errorMessage = "Este acceso con Google no está habilitado para tu cuenta. Si te registraste con correo, inicia sesión con tu contraseña."
+  }
 
   useEffect(() => {
     const token = new URLSearchParams(window.location.hash.slice(1)).get("token")
@@ -32,7 +40,7 @@ export function GoogleAuthCallback() {
         {!loading && !user && (
           <>
             <p role="alert" className="text-sm text-destructive">
-              {sessionError || "No se recibió una sesión válida desde Google."}
+              {errorMessage || sessionError || "No se recibió una sesión válida desde Google."}
             </p>
             <Link to="/login"><Button variant="outline">Volver a iniciar sesión</Button></Link>
           </>
